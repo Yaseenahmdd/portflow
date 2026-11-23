@@ -32,6 +32,10 @@ export default function DashboardHoldingsPage() {
     updatePrice,
   } = useDashboardStateContext();
 
+  // Fully sold positions stay in the store (their Activity entries link to them)
+  // but are not shown as open positions.
+  const openHoldings = computedHoldings.filter((holding) => holding.quantity > 0);
+
   const handleDeleteHolding = (holdingId: string) => {
     if (transactions.some((transaction) => transaction.holdingId === holdingId)) {
       window.alert("Delete this holding's Activity entries first. Its position is managed by Activity.");
@@ -66,7 +70,7 @@ export default function DashboardHoldingsPage() {
         <DashboardRefreshNotices refreshError={refreshError} refreshFailures={refreshFailures} />
 
         <DashboardHoldingsContent
-          holdings={computedHoldings}
+          holdings={openHoldings}
           isAmountsVisible={isAmountsVisible}
           onView={setViewingHolding}
           onEdit={(holding) => {
@@ -80,7 +84,7 @@ export default function DashboardHoldingsPage() {
             setModalOpen(true);
           }}
           onExport={() => {
-            downloadPositionsWorkbook(computedHoldings, inrToAedRate).catch((error) => {
+            downloadPositionsWorkbook(openHoldings, inrToAedRate).catch((error) => {
               window.alert(error instanceof Error ? error.message : "Failed to export holdings");
             });
           }}
