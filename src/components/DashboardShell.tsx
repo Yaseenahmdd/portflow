@@ -14,6 +14,7 @@ const THEME_STORAGE_KEY = "portflow-theme";
 const DASHBOARD_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/holdings", label: "Holdings" },
+  { href: "/dashboard/sectors", label: "Sectors" },
   { href: "/dashboard/transactions", label: "Activity" },
   { href: "/dashboard/history", label: "History" },
   { href: "/dashboard/earnings", label: "Earnings" },
@@ -367,7 +368,7 @@ export default function DashboardShell({
 
             {showDashboardNav ? (
               <nav aria-label="Dashboard">
-                <div className="grid grid-cols-5 border-y border-border-subtle sm:flex sm:gap-7">
+                <div className="grid grid-cols-6 border-y border-border-subtle sm:flex sm:gap-7">
                   {DASHBOARD_NAV_ITEMS.map((item) => {
                     const active = pathname === item.href;
 
@@ -376,7 +377,7 @@ export default function DashboardShell({
                         key={item.href}
                         href={item.href}
                         aria-current={active ? "page" : undefined}
-                        className={`relative inline-flex min-h-11 items-center justify-center px-2 py-3 text-center text-[13px] font-medium transition-colors sm:px-0 ${
+                        className={`relative inline-flex min-h-11 items-center justify-center px-0.5 py-3 text-center text-[12px] font-medium sm:text-[13px] transition-colors sm:px-0 ${
                           active
                             ? "text-text-primary"
                             : "text-text-muted hover:text-text-primary"
