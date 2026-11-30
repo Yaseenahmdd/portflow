@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { PieChart, Pie, Cell, Tooltip } from "recharts";
 import { type ComputedHolding, DARK_PIE_COLORS, LIGHT_ASSET_CLASS_COLORS, LIGHT_GEOGRAPHY_COLORS, LIGHT_PLATFORM_COLORS } from "@/lib/constants";
 import { tap } from "@/lib/haptics";
 import MeasuredChart from "@/components/MeasuredChart";
+import SectorPie from "@/components/SectorPie";
 import { formatMoney, getAllocation } from "@/lib/utils";
+
+// Point SectorPie's theme variables at Portflow's tokens so it follows light/dark mode.
+const SECTOR_PIE_THEME = {
+  "--sector-pie-bg": "var(--color-bg-card)",
+  "--sector-pie-border": "var(--color-border-default)",
+  "--sector-pie-text": "var(--color-text-primary)",
+  "--sector-pie-muted": "var(--color-text-muted)",
+} as CSSProperties;
 
 interface Props {
   holdings: ComputedHolding[];
@@ -25,6 +34,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
   const byAssetClass = getAllocation(holdings, "allocationClass", totalValue);
   const byAssetClassInvested = getAllocation(holdings, "allocationClass", totalInvested, "investedAmountAed");
   const byGeography = getAllocation(holdings, "geography", totalValue);
+  const bySector = getAllocation(holdings, "sector", totalValue);
   const activeByAssetClass = categoryMetric === "invested" ? byAssetClassInvested : byAssetClass;
 
   useEffect(() => {
@@ -89,6 +99,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
       onMetricChange: setCategoryMetric,
     },
     { title: "By geography", items: byGeography, colorMap: geographyColorMap },
+    { title: "By sector", items: bySector, colorMap: new Map<string, string>(), variant: "sector" as const },
   ];
 
   const activeMobileChart = chartCards[mobileChartIndex] ?? chartCards[0];
@@ -184,6 +195,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
                     displayRate={displayRate}
                     metric={chart.metric}
                     onMetricChange={chart.onMetricChange}
+                    variant={chart.variant}
                   />
                 </div>
               </div>
@@ -238,7 +250,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
         </div>
       </div>
 
-      <div className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-3">
+      <div className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-4">
         {chartCards.map((chart) => (
           <PieAllocationCard
             key={chart.title}
@@ -250,6 +262,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
             displayRate={displayRate}
             metric={chart.metric}
             onMetricChange={chart.onMetricChange}
+            variant={chart.variant}
           />
         ))}
       </div>
@@ -266,6 +279,7 @@ function PieAllocationCard({
   displayRate,
   metric,
   onMetricChange,
+  variant = "donut",
 }: {
   title: string;
   items: { label: string; value: number; weight: number }[];
@@ -275,6 +289,7 @@ function PieAllocationCard({
   displayRate: number;
   metric?: "current" | "invested";
   onMetricChange?: (metric: "current" | "invested") => void;
+  variant?: "donut" | "sector";
 }) {
   const showMetricToggle = title === "By category" && metric && onMetricChange;
 
@@ -321,7 +336,16 @@ function PieAllocationCard({
           </button>
         ) : null}
       </div>
-      {items.length ? (
+      {variant === "sector" ? (
+        <SectorPie
+          data={items}
+          height={176}
+          formatValue={(value) => formatMoney(value * displayRate, displayCurrency)}
+          emptyMessage="Add holdings to reveal this exposure."
+          className="mt-3"
+          style={SECTOR_PIE_THEME}
+        />
+      ) : items.length ? (
         <>
           <div className="mt-3 h-40 w-full min-h-0 min-w-0 sm:h-44">
             <MeasuredChart className="h-full w-full min-h-0 min-w-0">
