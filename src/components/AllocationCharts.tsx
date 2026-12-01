@@ -22,10 +22,16 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
   const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const mobileCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const byPlatform = getAllocation(holdings, "platform", totalValue);
-  const byAssetClass = getAllocation(holdings, "allocationClass", totalValue);
-  const byAssetClassInvested = getAllocation(holdings, "allocationClass", totalInvested, "investedAmountAed");
+  const byAssetClass = getAllocation(
+    holdings,
+    ({ allocationClass, assetClass }) => {
+      const category = allocationClass ?? assetClass;
+      return category === "ETFs" || category === "Mutual Funds" ? "Index Investments" : category;
+    },
+    categoryMetric === "invested" ? totalInvested : totalValue,
+    categoryMetric === "invested" ? "investedAmountAed" : "currentValueAed",
+  );
   const byGeography = getAllocation(holdings, "geography", totalValue);
-  const activeByAssetClass = categoryMetric === "invested" ? byAssetClassInvested : byAssetClass;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -60,13 +66,16 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
   const assetClassColorMap = useMemo(() => {
     if (isDarkMode) {
       const mapping = new Map<string, string>();
-      activeByAssetClass.forEach((item, index) => {
+      byAssetClass.forEach((item, index) => {
         mapping.set(item.label, DARK_PIE_COLORS[index % DARK_PIE_COLORS.length]);
       });
       return mapping;
     }
-    return new Map(Object.entries(LIGHT_ASSET_CLASS_COLORS));
-  }, [activeByAssetClass, isDarkMode]);
+    return new Map(Object.entries({
+      ...LIGHT_ASSET_CLASS_COLORS,
+      "Index Investments": LIGHT_ASSET_CLASS_COLORS.ETFs,
+    }));
+  }, [byAssetClass, isDarkMode]);
 
   const geographyColorMap = useMemo(() => {
     if (isDarkMode) {
@@ -83,7 +92,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
     { title: "By platform", items: byPlatform, colorMap: platformColorMap },
     {
       title: "By category",
-      items: activeByAssetClass,
+      items: byAssetClass,
       colorMap: assetClassColorMap,
       metric: categoryMetric,
       onMetricChange: setCategoryMetric,
