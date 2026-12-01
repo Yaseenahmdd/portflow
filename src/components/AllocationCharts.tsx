@@ -26,7 +26,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
     holdings,
     ({ allocationClass, assetClass }) => {
       const category = allocationClass ?? assetClass;
-      return category === "ETFs" || category === "Mutual Funds" ? "Index Investments" : category;
+      return category === "ETFs" || category === "Mutual Funds" ? "Index" : category;
     },
     categoryMetric === "invested" ? totalInvested : totalValue,
     categoryMetric === "invested" ? "investedAmountAed" : "currentValueAed",
@@ -73,7 +73,7 @@ export default function AllocationCharts({ holdings, totalValue, totalInvested, 
     }
     return new Map(Object.entries({
       ...LIGHT_ASSET_CLASS_COLORS,
-      "Index Investments": LIGHT_ASSET_CLASS_COLORS.ETFs,
+      Index: LIGHT_ASSET_CLASS_COLORS.ETFs,
     }));
   }, [byAssetClass, isDarkMode]);
 
