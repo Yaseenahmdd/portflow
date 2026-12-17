@@ -99,7 +99,8 @@ export default function ConsentCard({ authorizationId }: { authorizationId: stri
             <li>Earnings dates and results for your stocks</li>
           </ul>
           <p className="mt-4 text-sm leading-6 text-text-secondary">
-            It can&apos;t change or delete your portfolio. You can disconnect it at any time in Settings.
+            It can also add transactions and new holdings, and remove ones it added. It can&apos;t change your other records or place
+            real trades. You can disconnect it at any time in Settings.
           </p>
           <p className="mt-4 text-xs text-text-muted">You&apos;ll return to {request.redirectHost}</p>
         </>

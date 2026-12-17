@@ -28,9 +28,10 @@ export interface TransactionRow {
   notes: string;
   created_at?: string | null;
   updated_at?: string | null;
+  added_by?: string | null;
 }
 
-type TransactionUpsertRow = Omit<TransactionRow, "created_at" | "updated_at">;
+type TransactionUpsertRow = Omit<TransactionRow, "created_at" | "updated_at" | "added_by">;
 type DeleteBuilder = Promise<{ error: { message: string } | null }> & {
   eq: (column: string, value: string) => DeleteBuilder;
 };
@@ -105,10 +106,11 @@ export function mapRowToTransaction(row: TransactionRow): PortfolioTransaction {
     notes: row.notes,
     createdAt: row.created_at || undefined,
     updatedAt: row.updated_at || undefined,
+    addedBy: row.added_by || undefined,
   };
 }
 
-function mapToRow(userId: string, transaction: PortfolioTransaction): TransactionUpsertRow {
+export function mapTransactionToRow(userId: string, transaction: PortfolioTransaction): TransactionUpsertRow {
   const normalized = normalizeTransaction(transaction);
   return {
     user_id: userId,
@@ -151,7 +153,7 @@ export async function upsertRemoteTransactions(userId: string, transactions: Por
   if (!hasDatabaseClient(supabase) || !transactions.length) return false;
 
   const { error } = await supabase.from("transactions").upsert(
-    transactions.map((transaction) => mapToRow(userId, transaction)),
+    transactions.map((transaction) => mapTransactionToRow(userId, transaction)),
     { onConflict: "user_id,id" }
   );
   if (error) throw new Error(error.message);

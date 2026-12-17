@@ -79,7 +79,7 @@ export function mapRowToHolding(row: HoldingRow): Holding {
   };
 }
 
-function mapHoldingToRow(userId: string, holding: Holding): HoldingRow {
+export function mapHoldingToRow(userId: string, holding: Holding): HoldingRow {
   return {
     user_id: userId,
     id: holding.id,

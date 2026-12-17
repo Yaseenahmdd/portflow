@@ -3,9 +3,12 @@ import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Holding } from "../src/lib/constants.ts";
+import { reconcileHoldingsFromLedger } from "../src/lib/ledger-holdings.ts";
 import { getAssistantForRedirect, getAuthChallenge, getBearerToken, getProtectedResourceMetadata } from "../src/lib/mcp/oauth.ts";
 import { parseReviewPeriod } from "../src/lib/mcp/periods.ts";
 import { buildPeriodReview } from "../src/lib/mcp/portfolio-review.ts";
+import { findRemovableEntry, planEntry, type EntryInput } from "../src/lib/mcp/transaction-entry.ts";
 import { createPortflowMcpServer } from "../src/lib/mcp/server.ts";
 import type { PortfolioSnapshot } from "../src/lib/portfolio-snapshots.ts";
 import { getSafeNextPath } from "../src/lib/safe-redirect.ts";
@@ -169,7 +172,7 @@ async function connect(supabase: SupabaseClient) {
   return { client, call };
 }
 
-test("the connector offers only read-only tools and only the user's own rows", async () => {
+test("the connector marks its write tools and serves only the user's own rows", async () => {
   const transactionRow = (index: number) => ({
     user_id: "me", id: `t${String(index).padStart(5, "0")}`, transaction_type: "dividend", transaction_date: "2026-11-01",
     holding_id: null, platform: "IG", asset_name: "Emaar", ticker: "EMAAR", currency: "AED", quantity: null, unit_price: null,
@@ -182,8 +185,8 @@ test("the connector offers only read-only tools and only the user's own rows", a
   const { client, call } = await connect(supabase);
 
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["get_earnings", "get_period_review", "get_portfolio", "list_transactions"]);
-  assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint === true));
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["add_transaction", "get_earnings", "get_period_review", "get_portfolio", "list_transactions", "undo_transaction"]);
+  assert.deepEqual(tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name).sort(), ["add_transaction", "undo_transaction"]);
 
   const portfolio = await call("get_portfolio");
   const data = JSON.parse(portfolio.text);
@@ -273,4 +276,136 @@ test("the endpoint turns away bad tokens and serves the token's owner", async (t
     new Request("https://portflow.test/api/mcp", { headers: { Authorization: "Bearer good.user.token" } })
   );
   assert.equal(listen.status, 405);
+});
+
+const ownedHolding = (id: string, ticker: string, quantity: number, extra: Partial<Holding> = {}) =>
+  ({ id, ticker, assetName: `${ticker} Inc`, platform: "IG", currency: "USD", quantity, avgBuyPrice: 10, ...extra }) as Holding;
+
+test("added transactions must fit the ledger, and only added ones can be undone", () => {
+  const past = transaction("buy", "2026-01-01", { holdingId: "1", ticker: "VOO", currency: "USD", quantity: 5, price: 10 });
+  const ledger = { holdings: [ownedHolding("1", "VOO", 5), ownedHolding("2", "OLD", 3)], transactions: [past], inrToAedRate: 0.04 };
+  const buy: EntryInput = { type: "buy", date: "2026-12-01", asset: "voo", quantity: 2, price: 600 };
+  const build = (patch: Partial<EntryInput> = {}, from = ledger) =>
+    planEntry({ ...buy, ...patch }, from, "2026-12-17", () => "new").entry;
+
+  const entry = build();
+  assert.deepEqual([entry.holdingId, entry.platform, entry.currency], ["1", "IG", "USD"]);
+  assert.throws(() => build({ asset: "TSLA" }), /new_holding/);
+  assert.throws(() => build({ asset: "Inc" }), /More than one/);
+  assert.throws(() => build({ asset: "OLD" }), /aren't fully recorded/);
+  assert.throws(() => build({ currency: "AED" }), /held in USD/);
+  assert.throws(() => build({ date: "2026-12-18" }), /future/);
+  assert.throws(() => build({ price: undefined }), /unit price/);
+  assert.throws(() => build({ type: "sell", quantity: 6 }), /only 5 is available/);
+  assert.equal(build({ type: "sell", quantity: 5, date: "2026-01-01" }).quantity, 5);
+  assert.equal(build({ type: "split", splitRatio: 4 }).splitRatio, 4);
+
+  const cash: Partial<EntryInput> = { asset: undefined, currency: "AED", amount: 5 };
+  assert.throws(() => build({ ...cash, type: "deposit", platform: "Typo" }), /not a known account/);
+  assert.equal(build({ ...cash, type: "deposit", platform: "Sarwa", newAccount: true }).platform, "Sarwa");
+  assert.equal(build({ ...cash, type: "withdrawal", platform: "ig" }).platform, "IG");
+  assert.throws(() => build({ ...cash, type: "fx", platform: "IG" }), /amount received/);
+  assert.equal(build({ ...cash, type: "fx", platform: "IG", targetCurrency: "USD", targetAmount: 1 }).targetAmount, 1);
+
+  const added = { ...entry, addedBy: "ChatGPT" };
+  const after = { ...ledger, transactions: [past, added] };
+  assert.throws(() => build({}, after), /identical/);
+  assert.equal(build({ allowDuplicate: true }, after).quantity, 2);
+  assert.equal(findRemovableEntry("new", after).id, "new");
+  assert.throws(() => findRemovableEntry(past.id, after), /only they can delete/);
+  const soldAll = transaction("sell", "2026-12-02", { holdingId: "1", currency: "USD", quantity: 7, price: 700 });
+  assert.throws(() => findRemovableEntry("new", { ...after, transactions: [past, added, soldAll] }), /only 5 is available/);
+});
+
+test("buying more of a holding keeps shares its ledger was missing", () => {
+  const holding = ownedHolding("1", "XNAS.L", 10, {
+    avgBuyPrice: 60.6,
+    purchases: [{ quantity: 10, price: 60.2, date: "2026-11-23" }],
+  });
+  const plan = planEntry(
+    { type: "buy", date: "2026-12-01", asset: "XNAS.L", quantity: 10, price: 70 },
+    { holdings: [holding], transactions: [], inrToAedRate: 0.04 },
+    "2026-12-17",
+    () => "new"
+  );
+  const saved = [...plan.openingPurchases, plan.entry];
+  const [next] = reconcileHoldingsFromLedger([holding], saved, 0.04).nextHoldings;
+  assert.equal(next.quantity, 20);
+  assert.ok(Math.abs(next.avgBuyPrice - 65.3) < 1e-6);
+  assert.match(plan.openingPurchases[0].id, /^holding-import-/);
+});
+
+/** Adds the writes the connector makes, applying the labels the database would. */
+function writableSupabase(tables: Record<string, Array<Record<string, unknown>>>, failing = new Set<string>()) {
+  const { client } = fakeSupabase(tables);
+  const from = client.from.bind(client);
+  client.from = ((table: string) =>
+    Object.assign(from(table), {
+      insert: async (input: Record<string, unknown> | Array<Record<string, unknown>>) => {
+        if (failing.has(table)) return { error: { message: "refused" } };
+        tables[table].push(...[input].flat().map((row) => ({ ...row, added_by: "ChatGPT" })));
+        return { error: null };
+      },
+      delete: () => {
+        let doomed = tables[table];
+        const query = {
+          eq(column: string, value: unknown) {
+            doomed = doomed.filter((row) => row[column] === value);
+            return query;
+          },
+          not(column: string) {
+            doomed = doomed.filter((row) => row[column] != null);
+            return query;
+          },
+          select: () => query,
+          then(resolve: (value: unknown) => unknown) {
+            tables[table] = tables[table].filter((row) => !doomed.includes(row));
+            return Promise.resolve({ data: doomed, error: null }).then(resolve);
+          },
+        };
+        return query;
+      },
+    })) as unknown as typeof client.from;
+  return client;
+}
+
+test("a new holding is saved only once confirmed, counted, and fully undone", async () => {
+  const tables: Record<string, Array<Record<string, unknown>>> = { holdings: [], transactions: [] };
+  const failing = new Set<string>();
+  const { client, call } = await connect(writableSupabase(tables, failing));
+  const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse((await call(name, args)).text);
+  const entry = {
+    type: "buy", date: "2026-12-01", currency: "USD", platform: "ibkr", quantity: 2, price: 100,
+    new_holding: { name: "Apple", ticker: "aapl", asset_class: "Stocks", geography: "US" },
+  };
+
+  const preview = await json("add_transaction", entry);
+  assert.equal(preview.saved, false);
+  assert.equal(preview.newHolding.ticker, "AAPL");
+  assert.equal(preview.newHolding.priceNote, undefined);
+  assert.deepEqual([tables.holdings.length, tables.transactions.length], [0, 0]);
+
+  failing.add("transactions");
+  assert.ok((await call("add_transaction", { ...entry, confirmed: true })).isError);
+  assert.equal(tables.holdings.length, 0);
+  failing.clear();
+
+  const saved = await json("add_transaction", { ...entry, confirmed: true });
+  assert.equal(saved.saved, true);
+  const [row] = tables.holdings;
+  assert.deepEqual([row.user_id, row.platform, row.quantity, row.avg_buy_price, row.purchases], ["me", "IBKR", 0, 0, null]);
+  assert.equal(tables.transactions[0].holding_id, row.id);
+  assert.match((await call("add_transaction", { ...entry, confirmed: true })).text, /already in IBKR/);
+
+  const more = { type: "buy", date: "2026-12-02", asset: "AAPL", quantity: 1, price: 130, confirmed: true };
+  const second = await json("add_transaction", more);
+  assert.match((await call("add_transaction", more)).text, /identical/);
+  const portfolio = await json("get_portfolio");
+  assert.deepEqual([portfolio.holdings[0].quantity, portfolio.holdings[0].averageBuyPrice], [3, 110]);
+
+  assert.equal((await json("undo_transaction", { id: second.id })).removed, true);
+  assert.equal(tables.holdings.length, 1);
+  assert.equal((await json("undo_transaction", { id: saved.id })).removed, true);
+  assert.deepEqual([tables.holdings.length, tables.transactions.length], [0, 0]);
+  await client.close();
 });

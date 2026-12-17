@@ -85,6 +85,7 @@ function describeDay(day: DailyReturn | undefined) {
 export function describeTransaction(transaction: PortfolioTransaction) {
   const isTrade = transaction.type === "buy" || transaction.type === "sell";
   return {
+    ...(transaction.addedBy ? { id: transaction.id, addedBy: transaction.addedBy } : {}),
     date: transaction.date,
     type: transaction.type,
     asset: transaction.assetName || null,

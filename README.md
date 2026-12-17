@@ -137,11 +137,11 @@ The migrations create:
 
 ## ChatGPT Connector
 
-`/api/mcp` is a read-only MCP server, so ChatGPT (or Claude) can answer questions about a user's own portfolio. Its tools are `get_portfolio`, `get_period_review`, `list_transactions` and `get_earnings`.
+`/api/mcp` is an MCP server, so ChatGPT (or Claude) can answer questions about a user's own portfolio, add transactions and new holdings, and undo what it added. Its tools are `get_portfolio`, `get_period_review`, `list_transactions`, `get_earnings`, `add_transaction` and `undo_transaction`.
 
 To turn it on:
 
-1. Run `supabase/migrations/20261217_make_connected_apps_read_only.sql`. Connected apps otherwise get a token that could write to the user's rows.
+1. Run `supabase/migrations/20261217_make_connected_apps_read_only.sql`, then `20261218_let_connected_apps_add_transactions.sql`. Connected apps otherwise get a token that could write to the user's rows.
 2. In Supabase, set **Authentication > URL Configuration > Site URL** to the deployed address.
 3. In **Authentication > OAuth Server**, enable the server, set the authorization path to `/oauth/consent`, and allow dynamic client registration.
 4. In ChatGPT on the web, open **Plugins > + > Add custom MCP server** and enter `https://<your-domain>/api/mcp` with OAuth.

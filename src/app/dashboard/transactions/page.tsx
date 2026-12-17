@@ -119,7 +119,11 @@ export default function TransactionsPage() {
 
   const purchaseImport = useMemo(() => {
     const existingIds = new Set(transactions.map((transaction) => transaction.id));
-    const all = transactionsFromHoldingPurchases(holdings);
+    // Purchases on these holdings came from recorded trades, so importing them would count them twice.
+    const recordedHoldingIds = new Set(
+      transactions.filter((item) => ["buy", "sell", "split"].includes(item.type)).map((item) => item.holdingId)
+    );
+    const all = transactionsFromHoldingPurchases(holdings.filter((holding) => !recordedHoldingIds.has(holding.id)));
     return {
       additions: all.filter((transaction) => !existingIds.has(transaction.id)),
       alreadyImported: all.filter((transaction) => existingIds.has(transaction.id)).length,
@@ -420,6 +424,9 @@ export default function TransactionsPage() {
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-semibold text-text-primary">{transactionTitle(transaction)}</span>
                             <span className="mt-1 block truncate text-[11px] text-text-muted">{TRANSACTION_TYPE_LABELS[transaction.type]} · {transactionDetail(transaction)}</span>
+                            {transaction.addedBy ? (
+                              <span className="mt-1 block truncate text-[11px] font-medium text-text-secondary">Added by {transaction.addedBy}</span>
+                            ) : null}
                           </span>
                           <span className="ml-auto shrink-0 text-right">
                             <span className={`block font-mono text-xs font-semibold tabular-nums ${amountTone}`}>
@@ -488,6 +495,7 @@ export default function TransactionsPage() {
                     <div className="truncate text-sm font-semibold text-text-primary">{transactionTitle(transaction)}</div>
                     <div className="mt-1 text-xs text-text-muted">
                       {formatDate(transaction.date)} · {transactionDetail(transaction)}
+                      {transaction.addedBy ? ` · Added by ${transaction.addedBy}` : null}
                     </div>
                   </div>
                 </div>

@@ -75,7 +75,7 @@ export default function ConnectAssistantCard() {
           <h2 className="font-display text-xl font-semibold tracking-[-0.03em] text-text-primary">Connect ChatGPT</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-text-secondary">
             {configured
-              ? "Ask ChatGPT about your portfolio without exporting it. In ChatGPT on the web, open Plugins, choose Add custom MCP server, then paste this address and sign in. It can read your portfolio but not change it."
+              ? "Ask ChatGPT about your portfolio without exporting it. In ChatGPT on the web, open Plugins, choose Add custom MCP server, then paste this address and sign in. It can read your portfolio, add transactions and new holdings, and undo what it added."
               : "Available once Portflow is connected to Supabase."}
           </p>
         </div>

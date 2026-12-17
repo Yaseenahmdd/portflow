@@ -44,6 +44,8 @@ export interface PortfolioTransaction {
   notes: string;
   createdAt?: string;
   updatedAt?: string;
+  /** The connected app that added this entry. Set by the database. */
+  addedBy?: string;
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
