@@ -227,7 +227,7 @@ export default function DashboardShell({
                   <span className="absolute left-2 top-[21px] h-px w-2 bg-text-muted" />
                   <span className="absolute left-[21px] top-[12px] h-1.5 w-1.5 rounded-full bg-accent-violet transition-transform group-hover:scale-125" />
                 </span>
-                <span className="font-display text-[1.35rem] font-semibold leading-none tracking-[-0.035em] sm:text-[1.45rem]">Portflow</span>
+                <span className="max-[410px]:sr-only font-display text-[1.35rem] font-semibold leading-none tracking-[-0.035em] sm:text-[1.45rem]">Portflow</span>
               </Link>
               <div className="flex items-center gap-2 sm:gap-2.5">
                 <div
@@ -368,7 +368,7 @@ export default function DashboardShell({
 
             {showDashboardNav ? (
               <nav aria-label="Dashboard">
-                <div className="grid grid-cols-6 border-y border-border-subtle sm:flex sm:gap-7">
+                <div className="grid grid-cols-3 min-[380px]:grid-cols-6 border-y border-border-subtle sm:flex sm:gap-7">
                   {DASHBOARD_NAV_ITEMS.map((item) => {
                     const active = pathname === item.href;
 

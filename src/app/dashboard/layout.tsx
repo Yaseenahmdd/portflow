@@ -1,8 +1,39 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import DashboardShell from "@/components/DashboardShell";
 import { DisplayCurrencyProvider } from "@/components/dashboard/DisplayCurrencyProvider";
 import { DashboardStateProvider } from "@/components/dashboard/DashboardStateProvider";
+import { z } from "zod";
+
+// Keep private funding estimates server-side until the account has been verified.
+async function fundingHistoryFor(userId: string) {
+  if (userId === "demo-user") return;
+  try {
+    let raw = process.env.PORTFLOW_FUNDING_HISTORY;
+    if (!raw && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      // The path comes exclusively from auth.getUser(), never from a request parameter.
+      const { data } = await createAdminClient().storage
+        .from("portflow-funding-history")
+        .download(userId + "/history.json");
+      if (!data || data.size > 16384) return;
+      raw = await data.text();
+    }
+    if (!raw) return;
+    const result = z.object({
+      userId: z.literal(userId),
+      platform: z.string().min(1),
+      months: z.record(z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), z.number().positive()),
+      exclude: z.array(z.string()),
+    }).safeParse(JSON.parse(raw));
+    if (result.success) {
+      const { platform, months, exclude } = result.data;
+      return { platform, months, exclude };
+    }
+  } catch {
+    console.warn("Unable to load private funding history");
+  }
+}
 
 export default async function DashboardLayout({
   children,
@@ -19,7 +50,9 @@ export default async function DashboardLayout({
   return (
     <DisplayCurrencyProvider>
       <DashboardShell user={user}>
-        <DashboardStateProvider initialUserId={user.id}>{children}</DashboardStateProvider>
+        <DashboardStateProvider initialUserId={user.id} fundingHistory={await fundingHistoryFor(user.id)}>
+          {children}
+        </DashboardStateProvider>
       </DashboardShell>
     </DisplayCurrencyProvider>
   );

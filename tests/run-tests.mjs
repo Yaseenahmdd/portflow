@@ -11,6 +11,7 @@ import "./transactions.test.ts";
 import "./ledger-holdings.test.ts";
 import "./transaction-performance.test.ts";
 import "./cash-balances.test.ts";
+import "./monthly-investments.test.ts";
 import "./benchmark-performance.test.ts";
 import "./premarket-prices.test.ts";
 import "./earnings.test.ts";
