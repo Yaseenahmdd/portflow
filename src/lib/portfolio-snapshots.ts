@@ -11,7 +11,7 @@ export interface PortfolioSnapshot {
   updatedAt?: string;
 }
 
-interface PortfolioSnapshotRow {
+export interface PortfolioSnapshotRow {
   user_id: string;
   snapshot_date: string;
   total_value_aed: number;
@@ -54,7 +54,7 @@ function getSnapshotStorageKey(userId: string) {
   return `${SNAPSHOT_STORAGE_PREFIX}${userId}`;
 }
 
-function mapRowToSnapshot(row: PortfolioSnapshotRow): PortfolioSnapshot {
+export function mapRowToSnapshot(row: PortfolioSnapshotRow): PortfolioSnapshot {
   return {
     snapshotDate: row.snapshot_date,
     totalValueAed: row.total_value_aed,

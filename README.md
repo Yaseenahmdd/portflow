@@ -135,6 +135,19 @@ The migrations create:
 - `Import holdings` replaces the current user’s holdings in Supabase and updates local cache
 - `Reset` clears both Supabase and local cache
 
+## ChatGPT Connector
+
+`/api/mcp` is a read-only MCP server, so ChatGPT (or Claude) can answer questions about a user's own portfolio. Its tools are `get_portfolio`, `get_period_review`, `list_transactions` and `get_earnings`.
+
+To turn it on:
+
+1. Run `supabase/migrations/20261217_make_connected_apps_read_only.sql`. Connected apps otherwise get a token that could write to the user's rows.
+2. In Supabase, set **Authentication > URL Configuration > Site URL** to the deployed address.
+3. In **Authentication > OAuth Server**, enable the server, set the authorization path to `/oauth/consent`, and allow dynamic client registration.
+4. In ChatGPT on the web, open **Plugins > + > Add custom MCP server** and enter `https://<your-domain>/api/mcp` with OAuth.
+
+Only ChatGPT and Claude addresses can be approved; the list is in `src/lib/mcp/oauth.ts`. Users disconnect an app from **Settings**.
+
 ## PWA
 
 Portflow includes:

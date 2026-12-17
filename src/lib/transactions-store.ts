@@ -7,7 +7,7 @@ import {
 } from "@/lib/transactions";
 import type { Currency } from "@/lib/constants";
 
-interface TransactionRow {
+export interface TransactionRow {
   user_id: string;
   id: string;
   transaction_type: TransactionType;
@@ -84,7 +84,7 @@ export function persistLocalTransactions(userId: string, transactions: Portfolio
   localStorage.setItem(storageKey(userId), JSON.stringify(sortTransactions(transactions)));
 }
 
-function mapRow(row: TransactionRow): PortfolioTransaction {
+export function mapRowToTransaction(row: TransactionRow): PortfolioTransaction {
   return {
     id: row.id,
     type: row.transaction_type,
@@ -143,7 +143,7 @@ export async function fetchRemoteTransactions(userId: string) {
     .order("transaction_date", { ascending: false });
 
   if (error) throw new Error(error.message);
-  return sortTransactions((data || []).map(mapRow));
+  return sortTransactions((data || []).map(mapRowToTransaction));
 }
 
 export async function upsertRemoteTransactions(userId: string, transactions: PortfolioTransaction[]) {

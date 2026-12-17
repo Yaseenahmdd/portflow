@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type Holding } from "@/lib/constants";
 import { tap, success as hapticSuccess, destructive as hapticDestructive, medium } from "@/lib/haptics";
 import { DEFAULT_INR_TO_AED_RATE } from "@/lib/dashboard/persistence";
+import ConnectAssistantCard from "@/components/dashboard/ConnectAssistantCard";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { normalizeHoldings } from "@/lib/holdings-normalize";
 import { replaceRemoteHoldings } from "@/lib/holdings-store";
@@ -239,6 +240,8 @@ export default function SettingsPage() {
       <section className="glass-card p-6 sm:p-7">
         <h1 className="font-display text-3xl font-semibold tracking-[-0.04em] text-text-primary">Settings</h1>
       </section>
+
+      <ConnectAssistantCard />
 
       <section className="glass-card overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-border-default px-6 py-5 md:flex-row md:items-end md:justify-between">

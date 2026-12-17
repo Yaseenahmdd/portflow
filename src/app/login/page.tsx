@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { tap, toggle, success as hapticSuccess, destructive as hapticError } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
+import { getSafeNextPath } from "@/lib/safe-redirect";
 import { USERNAME_PATTERN, normalizeUsername, usernameToEmail } from "@/lib/username";
 
 export default function LoginPage() {
@@ -64,7 +65,7 @@ export default function LoginPage() {
     }
 
     hapticSuccess();
-    router.push("/dashboard");
+    router.push(getSafeNextPath(new URLSearchParams(window.location.search).get("next")));
     router.refresh();
   };
 
