@@ -350,7 +350,7 @@ export default function DashboardHistoryContent({
         </div>
         <div className="grid grid-cols-2 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-5">
           <BreakdownValue
-            label="Return on cost"
+            label="Overall"
             value={formatSignedAed(activityAdjustedReturn)}
             detail={activityReturnPercent === null ? "No invested capital" : formatSignedPercent(activityReturnPercent)}
             tone={valueTone(activityAdjustedReturn)}

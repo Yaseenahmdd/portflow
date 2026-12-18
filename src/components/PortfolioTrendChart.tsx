@@ -330,7 +330,7 @@ function CustomTooltip({
         {view !== "value" ? (
           <>
             <div className="flex items-center justify-between gap-4">
-              <span className="text-text-secondary">{view === "twr" ? "Portfolio TWR" : "Return on cost"}</span>
+              <span className="text-text-secondary">{view === "twr" ? "Portfolio TWR" : "Overall"}</span>
               <span className={toneClass(performance)}>
                 {point?.performance == null ? "—" : formatSignedPercent(performance)}
               </span>
@@ -390,7 +390,7 @@ export default function PortfolioTrendChart({
   displayCurrency,
 }: Props) {
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [requestedView, setView] = useState<ChartView>("twr");
+  const [requestedView, setView] = useState<ChartView>("performance");
   const showValueFallback = requestedView === "twr" &&
     original.length >= minimumDataPoints && weighted.period.twrPercent === null;
   const view = showValueFallback ? "value" : requestedView;
@@ -463,7 +463,7 @@ export default function PortfolioTrendChart({
           >
             {([
               ["twr", "TWR"],
-              ["performance", "Return on cost"],
+              ["performance", "Overall"],
               ["value", "Value"],
             ] as const).map(([option, label]) => {
               const active = requestedView === option;
@@ -677,7 +677,7 @@ export default function PortfolioTrendChart({
         {view !== "value" ? (
           <div className="inline-flex items-center gap-2">
             <span className="h-0 w-5 border-t-2" style={{ borderColor: valueLineColor }} />
-            <span>{view === "twr" ? "Portfolio TWR" : "Return on cost"}</span>
+            <span>{view === "twr" ? "Portfolio TWR" : "Overall"}</span>
           </div>
         ) : (
           <>
