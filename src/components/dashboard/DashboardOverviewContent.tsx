@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import AllocationCharts from "@/components/AllocationCharts";
-import MonthlyInvestments from "@/components/dashboard/MonthlyInvestments";
 import PortfolioSummaryStrip from "@/components/PortfolioSummaryStrip";
 import PortfolioTrendChart from "@/components/PortfolioTrendChart";
 import DashboardRefreshNotices from "@/components/dashboard/DashboardRefreshNotices";
@@ -153,8 +152,6 @@ export default function DashboardOverviewContent({
           </div>
         }
       />
-
-      <MonthlyInvestments />
 
       <AllocationCharts
         holdings={holdings}

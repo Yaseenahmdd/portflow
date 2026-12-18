@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import TransactionModal from "@/components/TransactionModal";
 import CashAccountsCard from "@/components/dashboard/CashAccountsCard";
+import MonthlyInvestments from "@/components/dashboard/MonthlyInvestments";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { PLATFORM_OPTIONS } from "@/lib/constants";
 import { destructive as hapticDestructive, tap } from "@/lib/haptics";
@@ -358,6 +359,8 @@ export default function TransactionsPage() {
         showNetWorth={false}
         collapsibleOnMobile
       />
+
+      {activityEngineReady && <MonthlyInvestments />}
 
       <section className="overflow-visible rounded-xl border border-border-default bg-bg-card sm:overflow-hidden">
         <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-t-xl border-b border-border-default bg-bg-card px-4 py-4 sm:static sm:flex-row sm:items-center sm:justify-between sm:px-5">
