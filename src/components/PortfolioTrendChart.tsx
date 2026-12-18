@@ -69,43 +69,39 @@ function formatSnapshotTooltipLabel(snapshotDate: string) {
   });
 }
 
-function getChartDomain(points: ChartPoint[]): [number, number] {
-  if (!points.length) {
-    return [0, 100];
-  }
-
-  const values = points.flatMap((point) => [point.invested, point.value]).filter((value): value is number => value !== null);
-
-  if (!values.length) {
-    return [0, 100];
-  }
-
-  const minValue = Math.min(...values);
-  const maxValue = Math.max(...values);
-  const range = maxValue - minValue;
-  const padding =
-    range === 0
-      ? Math.max(maxValue * 0.08, 150)
-      : Math.max(range * 0.18, maxValue * 0.015, 100);
-
-  return [Math.max(0, minValue - padding), maxValue + padding];
+/** Round axis steps covering every value. Returns always include zero. */
+function getAxis(points: ChartPoint[], view: ChartView) {
+  const isValue = view === "value";
+  const values = points
+    .flatMap((point) => (isValue ? [point.invested, point.value] : [point.performance, point.benchmark, 0]))
+    .filter((value): value is number => value != null);
+  const low = values.length ? Math.min(...values) : 0;
+  const high = values.length ? Math.max(...values) : 0;
+  const roughStep = Math.max((high - low) / 4, isValue ? Math.max(high * 0.01, 1) : 0.1);
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const step = ([1, 2, 5, 10].find((multiple) => multiple * magnitude >= roughStep * 0.999) ?? 10) * magnitude;
+  const first = Math.floor(low / step);
+  const last = Math.max(Math.ceil(high / step), first + 1);
+  return {
+    ticks: Array.from({ length: last - first + 1 }, (_, index) => Number(((first + index) * step).toFixed(4))),
+    decimals: step < 0.999 ? 1 : 0,
+  };
 }
 
-function getPerformanceDomain(points: ChartPoint[]): [number, number] {
-  const values = points
-    .flatMap((point) => [point.performance, point.benchmark])
-    .filter((value): value is number => value != null);
-
-  if (!values.length) {
-    return [-1, 1];
-  }
-
-  const minValue = Math.min(0, ...values);
-  const maxValue = Math.max(0, ...values);
-  const range = maxValue - minValue;
-  const padding = range === 0 ? 1 : Math.max(range * 0.16, 0.5);
-
-  return [minValue - padding, maxValue + padding];
+/** The last date ends at the chart's edge instead of being cut off by it. */
+function DateTick({ x, y, payload, lastDate, fill }: {
+  x?: number | string;
+  y?: number | string;
+  payload?: { value: string };
+  lastDate?: string;
+  fill: string;
+}) {
+  if (!payload) return null;
+  return (
+    <text x={x} y={y} dy="0.71em" textAnchor={payload.value === lastDate ? "end" : "middle"} fill={fill} fontSize={12}>
+      {formatSnapshotLabel(payload.value)}
+    </text>
+  );
 }
 
 function formatSignedMoney(value: number, currency: string, isVisible: boolean) {
@@ -435,10 +431,8 @@ export default function PortfolioTrendChart({
     return [leftLabel, middleLabel, rightLabel];
   }, [chartData]);
 
-  const yAxisDomain = useMemo<[number, number]>(
-    () => (view !== "value" ? getPerformanceDomain(chartData) : getChartDomain(chartData)),
-    [chartData, view]
-  );
+  const axis = useMemo(() => getAxis(chartData, view), [chartData, view]);
+  const axisTextColor = isDarkMode ? "var(--color-text-muted)" : "#64748b";
   const investedLineColor = isDarkMode ? "rgba(170,181,192,0.32)" : "rgba(67,81,99,0.32)";
   const valueLineColor = "var(--color-accent-violet)";
   const chartGridColor = isDarkMode ? "rgba(203, 213, 225, 0.08)" : "rgba(15, 23, 42, 0.05)";
@@ -452,12 +446,13 @@ export default function PortfolioTrendChart({
 
   return (
     <section className="dashboard-card relative rounded-xl border border-border-default bg-bg-card p-4 sm:p-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-1 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">Portfolio performance</h2>
           {subtitle ? <p className="mt-1 text-xs text-text-muted sm:text-[13px]">{subtitle}</p> : null}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 sm:mt-4">
           <div
-            className="mt-4 inline-flex max-w-full flex-wrap items-center gap-0.5"
+            className="-ml-2 inline-flex max-w-full flex-wrap items-center gap-0.5 sm:ml-0"
             role="tablist"
             aria-label="Select portfolio chart view"
           >
@@ -489,24 +484,32 @@ export default function PortfolioTrendChart({
               );
             })}
           </div>
+          {benchmark && requestedView !== "value" ? (
+            <div className="sm:hidden">
+              <BenchmarkPicker selected={benchmark.selected} onSelect={benchmark.onSelect} />
+            </div>
+          ) : null}
+          </div>
         </div>
         <div className="flex min-w-0 flex-col items-end gap-2 lg:gap-4">
           {headerAction ? (
             <div className="w-full max-w-full overflow-x-auto sm:w-auto">{headerAction}</div>
           ) : null}
           {benchmark && requestedView !== "value" ? (
-            <BenchmarkPicker selected={benchmark.selected} onSelect={benchmark.onSelect} />
+            <div className="hidden sm:block">
+              <BenchmarkPicker selected={benchmark.selected} onSelect={benchmark.onSelect} />
+            </div>
           ) : null}
         </div>
       </div>
 
-      {requestedView === "twr" && <div className="mt-4">{weightedSummary}</div>}
+      {requestedView === "twr" && <div className="mt-1 max-sm:[&>div]:border-t-0 sm:mt-4">{weightedSummary}</div>}
       {showValueFallback && hasEnoughData && (
         <p role="status" className="text-xs leading-5 text-text-secondary">
           TWR is unavailable for this range. The chart below shows portfolio value and invested capital.
         </p>
       )}
-      <div className="mt-5 h-[250px] w-full min-h-0 min-w-0 sm:h-[280px]">
+      <div className="mt-3 h-[250px] w-full min-h-0 min-w-0 sm:mt-5 sm:h-[280px]">
         {hasEnoughData ? (
           <MeasuredChart className="h-full w-full min-h-0 min-w-0">
             {({ width, height }) => (
@@ -528,26 +531,27 @@ export default function PortfolioTrendChart({
                 dataKey="date"
                 ticks={xTicks}
                 tickFormatter={formatSnapshotLabel}
-                tick={{ fill: isDarkMode ? "var(--color-text-muted)" : "#64748b", fontSize: 12 }}
+                tick={<DateTick lastDate={xTicks?.[xTicks.length - 1]} fill={axisTextColor} />}
                 axisLine={false}
                 tickLine={false}
                 tickMargin={10}
                 interval={0}
               />
               <YAxis
-                domain={yAxisDomain}
+                domain={[axis.ticks[0], axis.ticks[axis.ticks.length - 1]]}
+                ticks={axis.ticks}
+                interval={0}
                 tickFormatter={(value) =>
                   view !== "value"
-                    ? `${Number(value).toFixed(Math.abs(Number(value)) < 10 ? 1 : 0)}%`
+                    ? `${Number(value).toFixed(axis.decimals)}%`
                     : isAmountsVisible
                       ? compactNumber(Number(value))
                       : "\u2022\u2022\u2022\u2022\u2022"
                 }
-                tick={{ fill: isDarkMode ? "var(--color-text-muted)" : "#64748b", fontSize: 12 }}
+                tick={{ fill: axisTextColor, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
-                width={60}
-                tickCount={4}
+                width={width < 560 ? 44 : 60}
               />
               <Tooltip
                 trigger="hover"
@@ -673,7 +677,7 @@ export default function PortfolioTrendChart({
           )}
         </div>
       ) : (
-      <div className="mt-4 flex items-center gap-4 text-xs text-text-secondary">
+      <div className={`mt-4 items-center gap-4 text-xs text-text-secondary ${view === "value" ? "flex" : "hidden sm:flex"}`}>
         {view !== "value" ? (
           <div className="inline-flex items-center gap-2">
             <span className="h-0 w-5 border-t-2" style={{ borderColor: valueLineColor }} />

@@ -90,7 +90,7 @@ export default function DashboardPage() {
         isRefreshing={isRefreshing}
       />
 
-      <div className="space-y-4 sm:space-y-6">
+      <div className="overview-compact space-y-4 sm:space-y-6">
         <DashboardOverviewContent
           holdings={computedHoldings}
           totalValue={summary.totalValue}

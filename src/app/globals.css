@@ -444,3 +444,22 @@ a:focus-visible {
 .recharts-tooltip-cursor {
   display: none !important;
 }
+
+/* Overview is 20% smaller on phones. */
+@media (max-width: 639px) {
+  .overview-compact {
+    zoom: 0.8;
+  }
+
+  /* Menus stay full size, which also keeps their on-screen position right. */
+  .overview-compact [popover] {
+    zoom: 1.25;
+  }
+
+  /* The smallest labels would be unreadable at 80%. */
+  .overview-compact .ledger-kicker,
+  .overview-compact [class*="text-[10px]"],
+  .overview-compact [class*="text-[11px]"] {
+    font-size: 12px;
+  }
+}
