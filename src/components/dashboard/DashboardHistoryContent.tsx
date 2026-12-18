@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import WeightedPerformance, { useWeightedPerformance } from "./WeightedPerformance";
+import WeightedPerformance, { usePerformanceWindow, useWeightedPerformance } from "./WeightedPerformance";
 import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
 import { getBenchmarkReturnSeries, getBenchmarkStartDate } from "@/lib/benchmark-return-series";
 import { BENCHMARKS, getBenchmarkName, type BenchmarkId } from "@/lib/benchmarks";
 import type { ComputedHolding } from "@/lib/constants";
 import { tap } from "@/lib/haptics";
 import {
-  filterSnapshotsByRange,
   getBestAndWorstMarketMoves,
   getContributionAdjustedPerformance,
   getPortfolioActivity,
@@ -142,9 +141,11 @@ export default function DashboardHistoryContent({
   const [activityBreakdownOpen, setActivityBreakdownOpen] = useState(false);
   const [mobileActivityLimit, setMobileActivityLimit] = useState(10);
   const [benchmark, setBenchmark] = useState<BenchmarkId>("sp500");
+  const { history, performanceStart, filteredSnapshots, includeOpeningGain, activityStart, periodLabel } =
+    usePerformanceWindow(snapshots, selectedRange);
   const benchmarkStart = useMemo(
-    () => getBenchmarkStartDate(snapshots, transactions),
-    [snapshots, transactions]
+    () => performanceStart ? history[0]?.snapshotDate : getBenchmarkStartDate(history, transactions),
+    [history, performanceStart, transactions]
   );
   const benchmarkHistory = useBenchmarkHistory(
     benchmark,
@@ -152,16 +153,12 @@ export default function DashboardHistoryContent({
     snapshots[snapshots.length - 1]?.snapshotDate
   );
 
-  const filteredSnapshots = useMemo(
-    () => filterSnapshotsByRange(snapshots, selectedRange),
-    [selectedRange, snapshots]
-  );
   const weighted = useWeightedPerformance(
-    filteredSnapshots, snapshots, transactions, inrToAedRate, holdings, benchmarkHistory.points
+    filteredSnapshots, history, transactions, inrToAedRate, holdings, benchmarkHistory.points
   );
   const performance = useMemo(
-    () => getContributionAdjustedPerformance(filteredSnapshots, selectedRange === "ALL"),
-    [filteredSnapshots, selectedRange]
+    () => getContributionAdjustedPerformance(filteredSnapshots, includeOpeningGain),
+    [filteredSnapshots, includeOpeningGain]
   );
   const activity = useMemo(
     () => getPortfolioActivity(filteredSnapshots),
@@ -190,11 +187,11 @@ export default function DashboardHistoryContent({
   const transactionPerformance = useMemo(
     () =>
       getTransactionPerformance(transactions, {
-        startDate: selectedRange === "ALL" ? null : firstSnapshot?.snapshotDate,
+        startDate: activityStart,
         endDate: latestSnapshot?.snapshotDate,
         inrToAedRate,
       }),
-    [firstSnapshot?.snapshotDate, inrToAedRate, latestSnapshot?.snapshotDate, selectedRange, transactions]
+    [activityStart, inrToAedRate, latestSnapshot?.snapshotDate, transactions]
   );
   const activityAdjustedReturn =
     (performance.adjustedChangeAed || 0) +
@@ -207,7 +204,7 @@ export default function DashboardHistoryContent({
     ? (activityAdjustedReturn / activityReturnBase) * 100
     : null;
   const comparison = useMemo(() => {
-    const options = { inrToAedRate, includeOpeningGain: selectedRange === "ALL" };
+    const options = { inrToAedRate, includeOpeningGain };
     const benchmarkSeries = getBenchmarkReturnSeries(
       filteredSnapshots,
       transactions,
@@ -217,7 +214,7 @@ export default function DashboardHistoryContent({
     const own = getTotalReturnSeries(filteredSnapshots, transactions, options).at(-1);
     const index = benchmarkSeries?.points.at(-1);
     if (
-      (filteredSnapshots.length < 2 && selectedRange !== "ALL") ||
+      (filteredSnapshots.length < 2 && !includeOpeningGain) ||
       own?.gainAed == null ||
       own.returnPercent === null ||
       index?.gainAed == null ||
@@ -232,7 +229,7 @@ export default function DashboardHistoryContent({
       indexPercent: index.returnPercent,
       differenceAed: own.gainAed - index.gainAed,
     };
-  }, [benchmarkHistory.points, filteredSnapshots, inrToAedRate, selectedRange, transactions]);
+  }, [benchmarkHistory.points, filteredSnapshots, inrToAedRate, includeOpeningGain, transactions]);
   const dateSpan =
     firstSnapshot && latestSnapshot
       ? firstSnapshot.snapshotDate === latestSnapshot.snapshotDate
@@ -273,7 +270,7 @@ export default function DashboardHistoryContent({
           </div>
         </div>
         <div className="px-4 sm:px-5">
-          <WeightedPerformance data={weighted} label={selectedRange === "ALL" ? "All-time" : selectedRange}
+          <WeightedPerformance data={weighted} label={periodLabel}
             benchmark={getBenchmarkName(benchmark)} />
         </div>
         <div className="grid grid-cols-2 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-4">

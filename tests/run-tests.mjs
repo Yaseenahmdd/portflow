@@ -12,6 +12,7 @@ import "./ledger-holdings.test.ts";
 import "./transaction-performance.test.ts";
 import "./total-return-series.test.ts";
 import "./weighted-returns.test.ts";
+import "./performance-history.test.ts";
 import "./cash-balances.test.ts";
 import "./monthly-investments.test.ts";
 import "./benchmark-performance.test.ts";

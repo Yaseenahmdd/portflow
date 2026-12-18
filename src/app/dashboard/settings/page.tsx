@@ -6,6 +6,7 @@ import { type Holding } from "@/lib/constants";
 import { tap, success as hapticSuccess, destructive as hapticDestructive, medium } from "@/lib/haptics";
 import { DEFAULT_INR_TO_AED_RATE } from "@/lib/dashboard/persistence";
 import ConnectAssistantCard from "@/components/dashboard/ConnectAssistantCard";
+import PerformanceStartSetting from "@/components/dashboard/PerformanceStartSetting";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { normalizeHoldings } from "@/lib/holdings-normalize";
 import { replaceRemoteHoldings } from "@/lib/holdings-store";
@@ -241,6 +242,7 @@ export default function SettingsPage() {
         <h1 className="font-display text-3xl font-semibold tracking-[-0.04em] text-text-primary">Settings</h1>
       </section>
 
+      <PerformanceStartSetting />
       <ConnectAssistantCard />
 
       <section className="glass-card overflow-hidden">

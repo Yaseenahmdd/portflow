@@ -4,6 +4,18 @@ import { getWeightedReturns } from "@/lib/weighted-returns";
 import type { Holding } from "@/lib/constants";
 import type { PortfolioSnapshot } from "@/lib/portfolio-snapshots";
 import type { PortfolioTransaction } from "@/lib/transactions";
+import { performanceHistory, performanceRange } from "@/lib/performance-history";
+import type { HistoryRange } from "@/lib/portfolio-analytics";
+import { useDashboardStateContext } from "./DashboardStateProvider";
+
+export function usePerformanceWindow(snapshots: PortfolioSnapshot[], range: HistoryRange) {
+  const { performanceStart } = useDashboardStateContext();
+  const history = useMemo(() => performanceHistory(snapshots, performanceStart),
+    [snapshots, performanceStart]);
+  const window = useMemo(() => performanceRange(history, range, performanceStart),
+    [history, range, performanceStart]);
+  return { ...window, history, performanceStart };
+}
 
 export function useWeightedPerformance(
   range: PortfolioSnapshot[],
@@ -28,12 +40,13 @@ function metric(label: string, value: number | null, detail: string, estimated =
     value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + unit;
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-medium text-text-secondary">{label}</dt>
-      <dd className={`mt-1 break-words font-mono text-lg font-semibold tabular-nums ${tone}`}>
+      <dt className="text-[11px] font-medium leading-4 text-text-secondary" title={detail}>
+        {label}<span className="sr-only"> ({detail})</span>
+      </dt>
+      <dd className={`mt-0.5 break-words font-mono text-sm font-semibold tabular-nums ${tone}`}>
         {estimated && value !== null && <span title="Estimated" aria-label="Estimated">≈</span>}
         {formatted}
       </dd>
-      <dd className="mt-0.5 text-xs text-text-muted">{detail}</dd>
     </div>
   );
 }
@@ -54,8 +67,8 @@ export default function WeightedPerformance({
   const spread = market !== null && period.twrPercent !== null ? period.twrPercent - market : null;
   const estimatedTwr = period.notes.length > 0;
   return (
-    <div className="border-t border-border-subtle py-4">
-      <dl className={`grid grid-cols-2 gap-4 ${benchmark ? "sm:grid-cols-4" : ""}`}>
+    <div className="border-t border-border-subtle py-2.5">
+      <dl className={`grid w-fit max-w-full grid-cols-2 gap-x-6 gap-y-2 sm:gap-x-8 ${benchmark ? "sm:grid-cols-4" : ""}`}>
         {metric("Portfolio TWR", period.twrPercent, label + " · time-weighted", estimatedTwr)}
         {metric("Annualised XIRR", full.xirrPercent, since ? "Since " + since : "Full history", full.notes.length > 0)}
         {benchmark && metric(benchmark, market, label + " · total return")}
