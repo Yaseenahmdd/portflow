@@ -1,7 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import HoldingDetailsModal from "@/components/HoldingDetailsModal";
 import HoldingModal from "@/components/HoldingModal";
 import DashboardHoldingsContent from "@/components/dashboard/DashboardHoldingsContent";
 import DashboardPullToRefreshIndicator from "@/components/dashboard/DashboardPullToRefreshIndicator";
@@ -11,9 +11,9 @@ import type { Holding } from "@/lib/constants";
 import { downloadPositionsWorkbook } from "@/lib/positions-export";
 
 export default function DashboardHoldingsPage() {
+  const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHolding, setEditingHolding] = useState<Holding | null>(null);
-  const [viewingHolding, setViewingHolding] = useState<Holding | null>(null);
   const {
     mounted,
     inrToAedRate,
@@ -72,7 +72,7 @@ export default function DashboardHoldingsPage() {
         <DashboardHoldingsContent
           holdings={openHoldings}
           isAmountsVisible={isAmountsVisible}
-          onView={setViewingHolding}
+          onView={(holding) => router.push(`/dashboard/holdings/${encodeURIComponent(holding.id)}`)}
           onEdit={(holding) => {
             setEditingHolding(holding);
             setModalOpen(true);
@@ -106,13 +106,6 @@ export default function DashboardHoldingsPage() {
         />
       )}
 
-      {viewingHolding && (
-        <HoldingDetailsModal
-          holding={viewingHolding}
-          inrToAedRate={inrToAedRate}
-          onClose={() => setViewingHolding(null)}
-        />
-      )}
     </div>
   );
 }

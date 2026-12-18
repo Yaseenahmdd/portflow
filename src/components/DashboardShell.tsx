@@ -117,8 +117,9 @@ export default function DashboardShell({
   }, []);
 
   const dashboardNavIndex = DASHBOARD_NAV_ITEMS.findIndex((item) => item.href === pathname);
-  const showDashboardNav = dashboardNavIndex !== -1;
-  const showMobileDashboardNav = isCompactViewport && showDashboardNav;
+  const isHoldingPage = pathname.startsWith("/dashboard/holdings/");
+  const showDashboardNav = dashboardNavIndex !== -1 || isHoldingPage;
+  const showMobileDashboardNav = isCompactViewport && dashboardNavIndex !== -1;
   const mobileDashboardTarget =
     showMobileDashboardNav && dashboardNavIndex < DASHBOARD_NAV_ITEMS.length - 1
       ? DASHBOARD_NAV_ITEMS[dashboardNavIndex + 1]?.href
@@ -370,7 +371,7 @@ export default function DashboardShell({
               <nav aria-label="Dashboard">
                 <div className="grid grid-cols-3 min-[380px]:grid-cols-6 border-y border-border-subtle sm:flex sm:gap-7">
                   {DASHBOARD_NAV_ITEMS.map((item) => {
-                    const active = pathname === item.href;
+                    const active = pathname === item.href || (isHoldingPage && item.href === "/dashboard/holdings");
 
                     return (
                       <Link

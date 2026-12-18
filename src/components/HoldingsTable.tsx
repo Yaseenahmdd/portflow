@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useRememberedState } from "@/hooks/useRememberedState";
 import { ASSET_CLASS_OPTIONS, GEOGRAPHY_OPTIONS, RISK_OPTIONS, type ComputedHolding, type Holding } from "@/lib/constants";
 import { tap, toggle, medium, destructive as hapticDestructive } from "@/lib/haptics";
 import { formatOrMask, formatQuoteAge, timeAgo } from "@/lib/utils";
@@ -50,20 +51,20 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
     formatOrMask(convertAed(value), displayCurrency, isAmountsVisible);
   const formatPortfolioAmountWithoutCurrency = (value: number) =>
     formatPortfolioAmount(value).replace(displayCurrency === "AED" ? /^AED\s*/ : /^\$\s*/, "");
-  const [filters, setFilters] = useState<FilterState>({
+  const [filters, setFilters] = useRememberedState<FilterState>("holdings-filters", {
     ...DEFAULT_MOBILE_FILTERS,
     search: "",
   });
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [mobileColumn3Mode, setMobileColumn3Mode] = useState<"value" | "pl">("value");
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [mobileColumn3Mode, setMobileColumn3Mode] = useRememberedState<"value" | "pl">("holdings-mobile-column", "value");
+  const [mobileSearchOpen, setMobileSearchOpen] = useRememberedState("holdings-mobile-search", false);
+  const [sortKey, setSortKey] = useRememberedState<string | null>("holdings-sort-key", null);
+  const [sortDir, setSortDir] = useRememberedState<"asc" | "desc">("holdings-sort-dir", "desc");
   const [mobileSortMenuOpen, setMobileSortMenuOpen] = useState(false);
-  const [mobileSortKey, setMobileSortKey] = useState<MobileSortKey | null>("currentValue");
-  const [mobileSortDir, setMobileSortDir] = useState<"asc" | "desc" | null>("desc");
+  const [mobileSortKey, setMobileSortKey] = useRememberedState<MobileSortKey | null>("holdings-mobile-sort-key", "currentValue");
+  const [mobileSortDir, setMobileSortDir] = useRememberedState<"asc" | "desc" | null>("holdings-mobile-sort-dir", "desc");
   const [mobileDraftSortKey, setMobileDraftSortKey] = useState<MobileSortKey>("currentValue");
   const [mobileDraftSortDir, setMobileDraftSortDir] = useState<"asc" | "desc">("desc");
   const [mobileDraftFilters, setMobileDraftFilters] = useState<MobileFilterState>(DEFAULT_MOBILE_FILTERS);
@@ -139,7 +140,7 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
       setSortKey(key);
       setSortDir("desc");
     }
-  }, [sortKey, sortDir]);
+  }, [sortKey, sortDir, setSortDir, setSortKey]);
 
   const mobileSortedHoldings = useMemo(() => {
     if (!mobileSortKey || !mobileSortDir) {

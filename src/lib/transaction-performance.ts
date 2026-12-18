@@ -36,7 +36,7 @@ interface TransactionPerformanceOptions {
   inrToAedRate: number;
 }
 
-function rateToAed(transaction: PortfolioTransaction, fallbackInrRate: number) {
+export function rateToAed(transaction: PortfolioTransaction, fallbackInrRate: number) {
   if (transaction.currency === "AED") return 1;
   if (transaction.currency === "USD") return USD_TO_AED_RATE;
   return transaction.fxRateToAed || fallbackInrRate;
@@ -61,7 +61,7 @@ function assetKey(transaction: PortfolioTransaction) {
   ].join(":");
 }
 
-function sortTransactions(transactions: PortfolioTransaction[]) {
+export function sortTransactions(transactions: PortfolioTransaction[]) {
   const typeOrder: Record<string, number> = { buy: 0, split: 1, sell: 2 };
   return [...transactions].sort(
     (first, second) =>
