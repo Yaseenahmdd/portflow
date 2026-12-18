@@ -107,11 +107,6 @@ export default function MonthlyInvestments() {
             </tfoot>
           </table>
         </div>
-        <p className="border-t border-border-default px-4 py-3 text-xs leading-relaxed text-text-muted sm:px-5">
-          Counts deposits and uses purchases to estimate earlier contributions. Amounts use current conversion rates.
-          {fundingHistory && ` Includes reconstructed ${fundingHistory.platform} funding and excludes known balancing entries.`}
-          {" "}Monthly averages include months with no contributions. Active averages skip them.
-        </p>
       </details>
     </section>
   );
