@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { formatOrMask } from "@/lib/utils";
 import { tap, toggle } from "@/lib/haptics";
 
 type GainView = "today" | "overall";
 type DisplayCurrency = "AED" | "USD";
+
+interface ReturnBreakdownValues {
+  unrealized: number;
+  realized: number;
+  dividends: number;
+  fees: number;
+  reviewCount: number;
+}
 
 interface Props {
   holdingsCount: number;
@@ -15,6 +23,7 @@ interface Props {
   investedAmount: number;
   totalGainLoss: number;
   totalGainLossPercent: number;
+  returnBreakdown?: ReturnBreakdownValues;
   todayChange: number | null;
   todayChangePercent: number | null;
   periodLabel: string;
@@ -100,6 +109,96 @@ function PortfolioValueSparkline({ points }: { points: { value: number }[] }) {
   );
 }
 
+function ReturnBreakdown({
+  breakdown,
+  currency,
+  isVisible,
+}: {
+  breakdown: ReturnBreakdownValues;
+  currency: DisplayCurrency;
+  isVisible: boolean;
+}) {
+  const rows = [
+    { label: "Unrealized", value: breakdown.unrealized },
+    { label: "Realized", value: breakdown.realized },
+    { label: "Dividends", value: breakdown.dividends },
+    { label: "Fees", value: -breakdown.fees },
+  ];
+
+  return (
+    <div className="space-y-1.5 text-[12px]">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-baseline justify-between gap-4">
+          <span className="text-text-muted">{row.label}</span>
+          <span className={`font-mono tabular-nums ${valueTone(row.value)}`}>
+            {formatSignedMoney(row.value, currency, isVisible)}
+          </span>
+        </div>
+      ))}
+      {breakdown.reviewCount > 0 ? (
+        <Link href="/dashboard/transactions" onClick={tap} className="block pt-1 text-[11px] leading-4 text-accent-loss">
+          {breakdown.reviewCount} Activity entr{breakdown.reviewCount === 1 ? "y needs" : "ies need"} review, so realized P/L may be off.
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function ReturnBreakdownDropdown({
+  label,
+  className,
+  breakdown,
+  currency,
+  isVisible,
+}: {
+  label: string;
+  className: string;
+  breakdown: ReturnBreakdownValues;
+  currency: DisplayCurrency;
+  isVisible: boolean;
+}) {
+  const menuId = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+
+  // The card clips overflow, so the menu uses the top layer and is placed from the trigger.
+  function placeMenu(menu: HTMLDivElement) {
+    const trigger = triggerRef.current?.getBoundingClientRect();
+    if (!trigger) return;
+    const left = Math.min(trigger.left, document.documentElement.clientWidth - 288 - 16);
+    menu.style.top = `${trigger.bottom + window.scrollY + 6}px`;
+    menu.style.left = `${Math.max(16, left) + window.scrollX}px`;
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        popoverTarget={menuId}
+        onClick={tap}
+        aria-expanded={open}
+        aria-label={`Total return ${label}. Show breakdown`}
+        className={`flex max-w-full items-center gap-2 text-left ${className}`}
+      >
+        <span className="min-w-0 break-words font-mono">{label}</span>
+        <svg className={`h-5 w-5 shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+        </svg>
+      </button>
+      <div
+        id={menuId}
+        popover="auto"
+        onBeforeToggle={(event) => { if (event.newState === "open") placeMenu(event.currentTarget); }}
+        onToggle={(event) => setOpen(event.newState === "open")}
+        className="absolute inset-auto m-0 w-72 rounded-xl border border-border-default bg-bg-card p-4 text-text-primary shadow-lg"
+      >
+        <ReturnBreakdown breakdown={breakdown} currency={currency} isVisible={isVisible} />
+      </div>
+    </>
+  );
+}
+
 export default function PortfolioSummaryStrip({
   holdingsCount,
   portfolioValue,
@@ -107,6 +206,7 @@ export default function PortfolioSummaryStrip({
   investedAmount,
   totalGainLoss,
   totalGainLossPercent,
+  returnBreakdown,
   todayChange,
   todayChangePercent,
   periodLabel,
@@ -116,6 +216,7 @@ export default function PortfolioSummaryStrip({
   displayCurrency,
 }: Props) {
   const [gainView, setGainView] = useState<GainView>("today");
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
   const gainChange = gainView === "today" ? todayChange : totalGainLoss;
   const gainPercent = gainView === "today" ? todayChangePercent : totalGainLossPercent;
   const portfolioAmount = formatAmountWithoutCurrency(portfolioValue, displayCurrency, isAmountsVisible);
@@ -199,11 +300,30 @@ export default function PortfolioSummaryStrip({
               )}
             </span>
           </div>
-          <div className="flex items-baseline justify-between gap-4">
-            <span className="text-sm text-text-muted">Total returns</span>
-            <span className={`text-right text-sm font-semibold tabular-nums ${valueTone(totalGainLoss)}`}>
-              <MobileReturnValue value={totalGainLoss} percent={totalGainLossPercent} isVisible={isAmountsVisible} currency={displayCurrency} />
-            </span>
+          <div>
+            <button
+              type="button"
+              onClick={() => { if (returnBreakdown) { tap(); setBreakdownOpen((open) => !open); } }}
+              aria-expanded={returnBreakdown ? breakdownOpen : undefined}
+              className="flex w-full items-baseline justify-between gap-4 text-left"
+            >
+              <span className="inline-flex items-center gap-1 text-sm text-text-muted">
+                Total returns
+                {returnBreakdown ? (
+                  <svg className={`h-3.5 w-3.5 transition-transform ${breakdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+                  </svg>
+                ) : null}
+              </span>
+              <span className={`text-right text-sm font-semibold tabular-nums ${valueTone(totalGainLoss)}`}>
+                <MobileReturnValue value={totalGainLoss} percent={totalGainLossPercent} isVisible={isAmountsVisible} currency={displayCurrency} />
+              </span>
+            </button>
+            {returnBreakdown && breakdownOpen ? (
+              <div className="mt-3 rounded-lg bg-bg-elevated px-3 py-2.5">
+                <ReturnBreakdown breakdown={returnBreakdown} currency={displayCurrency} isVisible={isAmountsVisible} />
+              </div>
+            ) : null}
           </div>
           <div className="flex items-baseline justify-between gap-4">
             <span className="text-sm text-text-muted">Invested</span>
@@ -272,9 +392,19 @@ export default function PortfolioSummaryStrip({
                 </button>
               ))}
             </div>
-            <div className={`mt-2 min-h-10 break-words font-mono text-lg font-semibold leading-10 tabular-nums sm:text-2xl ${valueTone(gainChange)}`}>
-              {gainChange === null ? "—" : formatSignedMoney(gainChange, displayCurrency, isAmountsVisible)}
-            </div>
+            {gainView === "overall" && returnBreakdown ? (
+              <ReturnBreakdownDropdown
+                label={formatSignedMoney(totalGainLoss, displayCurrency, isAmountsVisible)}
+                className={`mt-2 min-h-10 font-mono text-lg font-semibold leading-10 tabular-nums sm:text-2xl ${valueTone(totalGainLoss)}`}
+                breakdown={returnBreakdown}
+                currency={displayCurrency}
+                isVisible={isAmountsVisible}
+              />
+            ) : (
+              <div className={`mt-2 min-h-10 break-words font-mono text-lg font-semibold leading-10 tabular-nums sm:text-2xl ${valueTone(gainChange)}`}>
+                {gainChange === null ? "—" : formatSignedMoney(gainChange, displayCurrency, isAmountsVisible)}
+              </div>
+            )}
             <p className="mt-2 text-[13px] leading-5 text-text-muted">
               {gainChange === null ? "Refresh prices to see today's move" : gainPercent === null ? "—" : formatSignedPercent(gainPercent)}
             </p>

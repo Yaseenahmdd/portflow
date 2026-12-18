@@ -20,9 +20,6 @@ interface ChartPoint {
   date: string;
   invested: number | null;
   value: number | null;
-}
-
-interface DisplayChartPoint extends ChartPoint {
   performance: number | null;
   performanceGain: number | null;
 }
@@ -37,7 +34,6 @@ interface Props {
   minimumDataPoints?: number;
   emptyMessage?: string;
   headerAction?: ReactNode;
-  includeOpeningGain?: boolean;
   displayCurrency: DisplayCurrency;
 }
 
@@ -78,7 +74,7 @@ function getChartDomain(points: ChartPoint[]): [number, number] {
   return [Math.max(0, minValue - padding), maxValue + padding];
 }
 
-function getPerformanceDomain(points: DisplayChartPoint[]): [number, number] {
+function getPerformanceDomain(points: ChartPoint[]): [number, number] {
   const values = points
     .map((point) => point.performance)
     .filter((value): value is number => value !== null);
@@ -123,7 +119,7 @@ function CustomTooltip({
   payload?: Array<{
     value?: number;
     dataKey?: string;
-    payload?: DisplayChartPoint;
+    payload?: ChartPoint;
   }>;
   isAmountsVisible: boolean;
   isDarkMode: boolean;
@@ -166,7 +162,7 @@ function CustomTooltip({
               </span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="text-text-secondary">Investment gain</span>
+              <span className="text-text-secondary">Total return</span>
               <span className={performancePositive ? "text-accent-gain" : "text-accent-loss"}>
                 {formatSignedMoney(performanceGain, displayCurrency, isAmountsVisible)}
               </span>
@@ -208,7 +204,6 @@ export default function PortfolioTrendChart({
   minimumDataPoints = 1,
   emptyMessage = "No portfolio history yet.",
   headerAction,
-  includeOpeningGain = false,
   displayCurrency,
 }: Props) {
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -233,28 +228,6 @@ export default function PortfolioTrendChart({
     };
   }, []);
 
-  const displayData = useMemo<DisplayChartPoint[]>(() => {
-    const first = chartData[0];
-    const openingGain =
-      !includeOpeningGain && first && first.value !== null && first.invested !== null
-        ? first.value - first.invested
-        : 0;
-
-    return chartData.map((point) => {
-      if (point.value === null || point.invested === null || point.invested <= 0) {
-        return { ...point, performance: null, performanceGain: null };
-      }
-
-      const performanceGain = point.value - point.invested - openingGain;
-
-      return {
-        ...point,
-        performance: (performanceGain / point.invested) * 100,
-        performanceGain,
-      };
-    });
-  }, [chartData, includeOpeningGain]);
-
   const xTicks = useMemo(() => {
     if (!chartData.length) {
       return undefined;
@@ -272,8 +245,8 @@ export default function PortfolioTrendChart({
   }, [chartData]);
 
   const yAxisDomain = useMemo<[number, number]>(
-    () => (view === "performance" ? getPerformanceDomain(displayData) : getChartDomain(chartData)),
-    [chartData, displayData, view]
+    () => (view === "performance" ? getPerformanceDomain(chartData) : getChartDomain(chartData)),
+    [chartData, view]
   );
   const investedLineColor = isDarkMode ? "rgba(170,181,192,0.32)" : "rgba(67,81,99,0.32)";
   const valueLineColor = "var(--color-accent-violet)";
@@ -332,7 +305,7 @@ export default function PortfolioTrendChart({
             <ComposedChart
               width={width}
               height={height}
-              data={displayData}
+              data={chartData}
               accessibilityLayer={false}
               margin={{ top: 8, right: 6, left: 0, bottom: 0 }}
             >
@@ -459,7 +432,7 @@ export default function PortfolioTrendChart({
         {view === "performance" ? (
           <div className="inline-flex items-center gap-2">
             <span className="h-0 w-5 border-t-2" style={{ borderColor: valueLineColor }} />
-            <span>Contribution-adjusted return</span>
+            <span>Total return</span>
           </div>
         ) : (
           <>

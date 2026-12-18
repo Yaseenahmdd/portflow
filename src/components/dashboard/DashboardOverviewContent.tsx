@@ -11,11 +11,13 @@ import type { ComputedHolding } from "@/lib/constants";
 import type { RefreshFailure } from "@/lib/dashboard/refresh";
 import {
   filterSnapshotsByRange,
-  getContributionAdjustedPerformance,
   HISTORY_RANGES,
   type HistoryRange,
 } from "@/lib/portfolio-analytics";
 import type { PortfolioSnapshot } from "@/lib/portfolio-snapshots";
+import { getTotalReturnSeries } from "@/lib/total-return-series";
+import { getTransactionPerformance } from "@/lib/transaction-performance";
+import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 
 interface DashboardOverviewContentProps {
   holdings: ComputedHolding[];
@@ -69,24 +71,51 @@ export default function DashboardOverviewContent({
 }: DashboardOverviewContentProps) {
   const [selectedRange, setSelectedRange] = useState<HistoryRange>("1M");
   const { displayCurrency, displayRate, convertAed } = useDisplayCurrency();
+  const { transactions, inrToAedRate } = useDashboardStateContext();
   const filteredSnapshots = useMemo(
     () => filterSnapshotsByRange(snapshots, selectedRange),
     [selectedRange, snapshots]
   );
-  const periodPerformance = useMemo(
-    () => getContributionAdjustedPerformance(filteredSnapshots, selectedRange === "ALL"),
-    [filteredSnapshots, selectedRange]
+  const returnSeries = useMemo(
+    () =>
+      getTotalReturnSeries(filteredSnapshots, transactions, {
+        inrToAedRate,
+        includeOpeningGain: selectedRange === "ALL",
+      }),
+    [filteredSnapshots, inrToAedRate, selectedRange, transactions]
   );
+  const periodReturn =
+    returnSeries.length > 1 || selectedRange === "ALL" ? returnSeries[returnSeries.length - 1] : undefined;
   const trendChartData = useMemo(
     () =>
-      filteredSnapshots.map((snapshot) => ({
-        date: snapshot.snapshotDate,
-        invested: snapshot.totalInvestedAed * displayRate,
-        value: snapshot.totalValueAed * displayRate,
-      })),
-    [displayRate, filteredSnapshots]
+      filteredSnapshots.map((snapshot, index) => {
+        const point = returnSeries[index];
+        return {
+          date: snapshot.snapshotDate,
+          invested: snapshot.totalInvestedAed * displayRate,
+          value: snapshot.totalValueAed * displayRate,
+          performance: point.returnPercent,
+          performanceGain: point.gainAed === null ? null : point.gainAed * displayRate,
+        };
+      }),
+    [displayRate, filteredSnapshots, returnSeries]
   );
   const periodLabel = selectedRange === "ALL" ? "All-time" : selectedRange;
+  const allTimeReturn = useMemo(() => {
+    const activity = getTransactionPerformance(transactions, { inrToAedRate });
+    const totalAed =
+      totalGainLoss + activity.realizedGainAed + activity.dividendIncomeAed - activity.standaloneFeesAed;
+    const baseAed = totalInvested + activity.soldCostBasisAed;
+    return {
+      totalAed,
+      percent: baseAed > 0 ? (totalAed / baseAed) * 100 : totalGainLossPercent,
+      unrealizedAed: totalGainLoss,
+      realizedAed: activity.realizedGainAed,
+      dividendsAed: activity.dividendIncomeAed,
+      feesAed: activity.standaloneFeesAed,
+      reviewCount: activity.issues.length,
+    };
+  }, [inrToAedRate, totalGainLoss, totalGainLossPercent, totalInvested, transactions]);
 
   return (
     <>
@@ -95,17 +124,22 @@ export default function DashboardOverviewContent({
         portfolioValue={convertAed(totalValue)}
         portfolioHistory={trendChartData}
         investedAmount={convertAed(totalInvested)}
-        totalGainLoss={convertAed(totalGainLoss)}
-        totalGainLossPercent={totalGainLossPercent}
+        totalGainLoss={convertAed(allTimeReturn.totalAed)}
+        totalGainLossPercent={allTimeReturn.percent}
+        returnBreakdown={{
+          unrealized: convertAed(allTimeReturn.unrealizedAed),
+          realized: convertAed(allTimeReturn.realizedAed),
+          dividends: convertAed(allTimeReturn.dividendsAed),
+          fees: convertAed(allTimeReturn.feesAed),
+          reviewCount: allTimeReturn.reviewCount,
+        }}
         todayChange={todayChange === null ? null : convertAed(todayChange)}
         todayChangePercent={todayChangePercent}
         periodLabel={periodLabel}
         periodChange={
-          periodPerformance.adjustedChangeAed === null
-            ? null
-            : convertAed(periodPerformance.adjustedChangeAed)
+          periodReturn?.gainAed == null ? null : convertAed(periodReturn.gainAed)
         }
-        periodReturnPercent={periodPerformance.returnPercent}
+        periodReturnPercent={periodReturn?.returnPercent ?? null}
         isAmountsVisible={isAmountsVisible}
         displayCurrency={displayCurrency}
       />
@@ -119,7 +153,6 @@ export default function DashboardOverviewContent({
         subtitle={getDateSpan(filteredSnapshots)}
         minimumDataPoints={2}
         emptyMessage={`Not enough history for ${periodLabel}.`}
-        includeOpeningGain={selectedRange === "ALL"}
         headerAction={
           <div
             className="flex w-full items-center gap-0.5 sm:w-auto"

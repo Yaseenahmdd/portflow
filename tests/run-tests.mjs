@@ -10,6 +10,7 @@ import "./scheduled-price-updates.test.ts";
 import "./transactions.test.ts";
 import "./ledger-holdings.test.ts";
 import "./transaction-performance.test.ts";
+import "./total-return-series.test.ts";
 import "./cash-balances.test.ts";
 import "./monthly-investments.test.ts";
 import "./benchmark-performance.test.ts";
