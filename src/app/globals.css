@@ -445,21 +445,20 @@ a:focus-visible {
   display: none !important;
 }
 
-/* Overview is 20% smaller on phones. */
+/* Dashboard pages are 20% smaller on phones. The header keeps its size. */
 @media (max-width: 639px) {
-  .overview-compact {
+  .phone-compact {
     zoom: 0.8;
   }
 
-  /* Menus stay full size, which also keeps their on-screen position right. */
-  .overview-compact [popover] {
+  /* Dialogs, sheets and menus stay full size, so forms are easy to use and menus open in place. */
+  .phone-compact .fixed,
+  .phone-compact [popover] {
     zoom: 1.25;
   }
 
   /* The smallest labels would be unreadable at 80%. */
-  .overview-compact .ledger-kicker,
-  .overview-compact [class*="text-[10px]"],
-  .overview-compact [class*="text-[11px]"] {
+  .phone-compact :is(.ledger-kicker, [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"]):not(.fixed *) {
     font-size: 12px;
   }
 }

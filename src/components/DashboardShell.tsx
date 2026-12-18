@@ -400,7 +400,7 @@ export default function DashboardShell({
           </div>
         </header>
 
-        <main onTouchStart={handleMainTouchStart} onTouchEnd={handleMainTouchEnd}>
+        <main className="phone-compact" onTouchStart={handleMainTouchStart} onTouchEnd={handleMainTouchEnd}>
           {children}
         </main>
       </div>

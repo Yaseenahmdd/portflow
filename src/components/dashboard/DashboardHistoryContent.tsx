@@ -115,7 +115,7 @@ function BreakdownValue({
   hideDetailOnMobile?: boolean;
 }) {
   return (
-    <div className={`min-w-0 bg-bg-card px-3 py-3 sm:px-5 sm:py-4 ${className}`}>
+    <div className={`min-w-0 bg-bg-card px-4 py-3 sm:px-5 sm:py-4 ${className}`}>
       <div className="text-[13px] font-medium text-text-muted">
         {label}
       </div>
@@ -269,11 +269,12 @@ export default function DashboardHistoryContent({
             />
           </div>
         </div>
-        <div className="px-4 sm:px-5">
+        {/* On phones the returns sit in one row, or two columns where that would not fit. */}
+        <div className="px-4 max-sm:[&>div]:border-t-0 max-sm:[&_dl]:w-full max-sm:[&_dl]:gap-x-8 min-[350px]:max-sm:[&_dl]:flex min-[350px]:max-sm:[&_dl]:justify-between min-[350px]:max-sm:[&_dl]:gap-x-2 sm:px-5">
           <WeightedPerformance data={weighted} label={periodLabel}
             benchmark={getBenchmarkName(benchmark)} />
         </div>
-        <div className="grid grid-cols-2 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px border-border-default bg-border-subtle max-sm:overflow-hidden max-sm:rounded-b-xl max-sm:border-t sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-4">
           <BreakdownValue
             label="Opening value"
             value={
@@ -313,7 +314,7 @@ export default function DashboardHistoryContent({
             }
           />
         </div>
-        <div className="border-t border-border-subtle px-4 py-4 sm:px-5">
+        <div className="hidden border-t border-border-subtle px-5 py-4 sm:block">
           <div className="flow-rail" style={historyFlowStyle} />
           <div className="mt-2 flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.1em] text-text-muted">
             <span>Opening capital</span>
