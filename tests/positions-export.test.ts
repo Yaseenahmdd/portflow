@@ -1,9 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PassThrough, Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import type { Holding } from "../src/lib/constants.ts";
 import { buildPositionsWorkbook } from "../src/lib/positions-export.ts";
 import { computeHolding } from "../src/lib/utils.ts";
+
+test("streaming reader resolves shared strings written after the worksheets", async () => {
+  const output = new PassThrough();
+  const chunks: Buffer[] = [];
+  output.on("data", chunk => chunks.push(chunk));
+  const writer = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: output, useSharedStrings: true });
+  for (const name of ["Positions", "Summary"]) {
+    const sheet = writer.addWorksheet(name);
+    sheet.addRow(["Portflow", 123, name]).commit();
+    sheet.commit();
+  }
+  await writer.commit();
+
+  for (const parts of [[Buffer.concat(chunks)], chunks]) {
+    const reader = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from(parts, { objectMode: false }), {});
+    const rows = [];
+    for await (const sheet of reader) {
+      for await (const row of sheet) rows.push([row.getCell(1).value, row.getCell(2).value, row.getCell(3).value]);
+    }
+    assert.deepEqual(rows, [["Portflow", 123, "Positions"], ["Portflow", 123, "Summary"]]);
+  }
+});
 
 function holding(overrides: Partial<Holding>): Holding {
   return {
