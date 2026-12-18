@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // ExcelJS's ZIP reader loads an optional S3 client only for remote archives.
+  serverExternalPackages: ["unzipper"],
   async headers() {
     return [
       {
