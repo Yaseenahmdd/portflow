@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { fetchSp500History } from "@/lib/api/historical-prices";
+import { fetchBenchmarkHistory } from "@/lib/api/historical-prices";
 import { getCashBalances } from "@/lib/cash-balances";
 import { CURRENCY_OPTIONS, type Holding } from "@/lib/constants";
 import { getEarningsCoverage } from "@/lib/earnings";
@@ -97,7 +97,7 @@ export function createPortflowMcpServer(client: SupabaseClient, userId: string) 
     {
       title: "Period review",
       description:
-        "Use this for a monthly, quarterly, yearly or custom review: opening and closing value, money added, return, biggest drop, S&P 500 comparison, trades and dividends.",
+        "Use this for a monthly, quarterly, yearly or custom review: opening and closing value, money added, TWR, annualised XIRR, return on cost, biggest drop, S&P 500 comparison, trades and dividends.",
       inputSchema: {
         period: z
           .string()
@@ -115,10 +115,11 @@ export function createPortflowMcpServer(client: SupabaseClient, userId: string) 
         const today = getDubaiDateKey(new Date());
         if (period.startDate > today) throw new ToolInputError(`${period.label} has not started yet.`);
 
-        const [snapshots, transactions, inrToAedRate] = await Promise.all([
+        const [snapshots, transactions, inrToAedRate, holdings] = await Promise.all([
           readSnapshots(client, userId),
           readTransactions(client, userId),
           readInrToAedRate(client),
+          readHoldings(client, userId),
         ]);
         const { snapshots: covered } = getPeriodSnapshots(snapshots, period);
         if (covered.length < 2) {
@@ -129,14 +130,15 @@ export function createPortflowMcpServer(client: SupabaseClient, userId: string) 
           );
         }
 
-        const benchmarkPoints = await fetchSp500History(
+        const benchmarkPoints = await fetchBenchmarkHistory(
+          "sp500",
           addDays(covered[0].snapshotDate, -7),
           covered[covered.length - 1].snapshotDate
         ).catch((error: unknown) => {
           console.error("[mcp] S&P 500 history unavailable:", error);
           return null;
         });
-        return buildPeriodReview({ period, snapshots, transactions, benchmarkPoints, inrToAedRate, today });
+        return buildPeriodReview({ period, snapshots, transactions, holdings, benchmarkPoints, inrToAedRate, today });
       })
   );
 

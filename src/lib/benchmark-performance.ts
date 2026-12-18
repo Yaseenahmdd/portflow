@@ -3,6 +3,21 @@ export interface BenchmarkPoint {
   price: number;
 }
 
+/** Compound the index from the same opening close as TWR, without simulated trades. */
+export function indexReturnsOnDates(points: BenchmarkPoint[], dates: string[]) {
+  const prices = points.filter(p => Number.isFinite(p.price) && p.price > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let cursor = -1;
+  let opening: number | undefined;
+  return dates.map((date, index) => {
+    while (cursor + 1 < prices.length && prices[cursor + 1].date <= date) cursor++;
+    const quote = prices[cursor];
+    if (!quote || Date.parse(date) - Date.parse(quote.date) > 7 * 86_400_000) return null;
+    if (index === 0) opening = quote.price;
+    return opening ? (quote.price / opening - 1) * 100 : null;
+  });
+}
+
 export interface BenchmarkPerformance {
   returnPercent: number;
   startDate: string;

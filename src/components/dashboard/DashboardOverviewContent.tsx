@@ -6,6 +6,10 @@ import PortfolioSummaryStrip from "@/components/PortfolioSummaryStrip";
 import PortfolioTrendChart from "@/components/PortfolioTrendChart";
 import DashboardRefreshNotices from "@/components/dashboard/DashboardRefreshNotices";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
+import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
+import { getBenchmarkReturnSeries, getBenchmarkStartDate } from "@/lib/benchmark-return-series";
+import WeightedPerformance, { useWeightedPerformance } from "./WeightedPerformance";
+import { getBenchmarkName, type BenchmarkId } from "@/lib/benchmarks";
 import { tap } from "@/lib/haptics";
 import type { ComputedHolding } from "@/lib/constants";
 import type { RefreshFailure } from "@/lib/dashboard/refresh";
@@ -70,6 +74,7 @@ export default function DashboardOverviewContent({
   refreshFailures,
 }: DashboardOverviewContentProps) {
   const [selectedRange, setSelectedRange] = useState<HistoryRange>("1M");
+  const [benchmark, setBenchmark] = useState<BenchmarkId | null>(null);
   const { displayCurrency, displayRate, convertAed } = useDisplayCurrency();
   const { transactions, inrToAedRate } = useDashboardStateContext();
   const filteredSnapshots = useMemo(
@@ -84,21 +89,46 @@ export default function DashboardOverviewContent({
       }),
     [filteredSnapshots, inrToAedRate, selectedRange, transactions]
   );
+  const benchmarkStart = useMemo(
+    () => getBenchmarkStartDate(snapshots, transactions),
+    [snapshots, transactions]
+  );
+  const benchmarkHistory = useBenchmarkHistory(
+    benchmark,
+    benchmarkStart,
+    snapshots[snapshots.length - 1]?.snapshotDate
+  );
+  const weighted = useWeightedPerformance(
+    filteredSnapshots, snapshots, transactions, inrToAedRate, holdings, benchmarkHistory.points
+  );
+  const benchmarkSeries = useMemo(
+    () =>
+      benchmark
+        ? getBenchmarkReturnSeries(filteredSnapshots, transactions, benchmarkHistory.points, {
+            inrToAedRate,
+            includeOpeningGain: selectedRange === "ALL",
+          })
+        : null,
+    [benchmark, benchmarkHistory.points, filteredSnapshots, inrToAedRate, selectedRange, transactions]
+  );
   const periodReturn =
     returnSeries.length > 1 || selectedRange === "ALL" ? returnSeries[returnSeries.length - 1] : undefined;
   const trendChartData = useMemo(
     () =>
       filteredSnapshots.map((snapshot, index) => {
         const point = returnSeries[index];
+        const benchmarkPoint = benchmarkSeries?.points[index];
         return {
           date: snapshot.snapshotDate,
           invested: snapshot.totalInvestedAed * displayRate,
           value: snapshot.totalValueAed * displayRate,
           performance: point.returnPercent,
           performanceGain: point.gainAed === null ? null : point.gainAed * displayRate,
+          benchmark: benchmarkPoint?.returnPercent ?? null,
+          benchmarkGain: benchmarkPoint?.gainAed == null ? null : benchmarkPoint.gainAed * displayRate,
         };
       }),
-    [displayRate, filteredSnapshots, returnSeries]
+    [benchmarkSeries, displayRate, filteredSnapshots, returnSeries]
   );
   const periodLabel = selectedRange === "ALL" ? "All-time" : selectedRange;
   const allTimeReturn = useMemo(() => {
@@ -148,10 +178,25 @@ export default function DashboardOverviewContent({
 
       <PortfolioTrendChart
         chartData={trendChartData}
+        weighted={weighted}
+        weightedSummary={
+          <WeightedPerformance data={weighted} label={periodLabel}
+            benchmark={benchmark ? getBenchmarkName(benchmark) : undefined} />
+        }
         isAmountsVisible={isAmountsVisible}
         displayCurrency={displayCurrency}
         subtitle={getDateSpan(filteredSnapshots)}
         minimumDataPoints={2}
+        benchmark={{
+          selected: benchmark,
+          onSelect: setBenchmark,
+          loading: benchmarkHistory.loading,
+          error: benchmarkHistory.error,
+          note:
+            benchmarkSeries && benchmarkSeries.undatedAed > totalInvested * 0.01
+              ? "Some holdings have no purchase date, so they're counted from the first day of your history."
+              : undefined,
+        }}
         emptyMessage={`Not enough history for ${periodLabel}.`}
         headerAction={
           <div

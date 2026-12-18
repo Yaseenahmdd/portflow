@@ -1,4 +1,5 @@
 import { isHongKongTicker, isLondonTicker, type Holding } from "@/lib/constants";
+import type { BenchmarkId } from "@/lib/benchmarks";
 import type {
   HistoricalPriceHistories,
   HistoricalPricePoint,
@@ -47,7 +48,10 @@ interface YahooHistoryResponse {
     result?: Array<{
       meta?: { currency?: string };
       timestamp?: number[];
-      indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+      indicators?: {
+        quote?: Array<{ close?: Array<number | null> }>;
+        adjclose?: Array<{ adjclose?: Array<number | null> }>;
+      };
     }>;
   };
 }
@@ -143,7 +147,12 @@ async function fetchMutualFundHistory(
   );
 }
 
-async function fetchYahooSymbolHistory(symbol: string, startDate: string, endDate: string) {
+async function fetchYahooSymbolHistory(
+  symbol: string,
+  startDate: string,
+  endDate: string,
+  includeDividends = false
+) {
   if (!symbol) return [];
 
   const params = new URLSearchParams({
@@ -173,7 +182,10 @@ async function fetchYahooSymbolHistory(symbol: string, startDate: string, endDat
   // Holdings are stored in USD, and London lines also trade in GBP or pence.
   if (isLondonTicker(symbol) && result?.meta?.currency !== "USD") return [];
   const timestamps = result?.timestamp || [];
-  const closes = result?.indicators?.quote?.[0]?.close || [];
+  const closes =
+    (includeDividends
+      ? result?.indicators?.adjclose?.[0]?.adjclose
+      : result?.indicators?.quote?.[0]?.close) || [];
 
   return normalizePoints(
     timestamps.flatMap((timestamp, index) => {
@@ -200,6 +212,40 @@ async function fetchYahooHistory(holding: Holding, startDate: string, endDate: s
 
 export function fetchSp500History(startDate: string, endDate: string) {
   return fetchYahooSymbolHistory("^GSPC", startDate, endDate);
+}
+
+/** Index closes with dividends reinvested, in USD or AED. */
+export async function fetchBenchmarkHistory(
+  benchmark: BenchmarkId,
+  startDate: string,
+  endDate: string
+): Promise<HistoricalPricePoint[]> {
+  if (benchmark === "sp500") return fetchYahooSymbolHistory("^SP500TR", startDate, endDate);
+  // Yahoo has no history for the Nasdaq 100 total return index, so use the QQQ fund.
+  if (benchmark === "nasdaq100") return fetchYahooSymbolHistory("QQQ", startDate, endDate, true);
+
+  // Nifty BeES reinvests its dividends, so its price follows the Nifty 50 total return index.
+  const [points, rupeesPerDollar] = await Promise.all([
+    fetchYahooSymbolHistory("NIFTYBEES.NS", startDate, endDate),
+    fetchYahooSymbolHistory("INR=X", startDate, endDate),
+  ]);
+  return convertWithDailyRates(
+    points,
+    rupeesPerDollar.map(({ date, price }) => ({ date, price: 1 / price }))
+  );
+}
+
+/** Converts each price at the latest rate on or before its date. */
+export function convertWithDailyRates(
+  points: HistoricalPricePoint[],
+  rates: HistoricalPricePoint[]
+): HistoricalPricePoint[] {
+  if (!rates.length) return [];
+  let rateIndex = 0;
+  return points.map(({ date, price }) => {
+    while (rateIndex + 1 < rates.length && rates[rateIndex + 1].date <= date) rateIndex += 1;
+    return { date, price: price * rates[rateIndex].price };
+  });
 }
 
 export function fetchYahooCloseHistory(symbol: string, startDate: string, endDate: string) {

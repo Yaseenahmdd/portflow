@@ -1,4 +1,6 @@
-import { getBenchmarkPerformance, type BenchmarkPoint } from "@/lib/benchmark-performance";
+import { getWeightedReturns } from "@/lib/weighted-returns";
+import type { Holding } from "@/lib/constants";
+import { indexReturnsOnDates, type BenchmarkPoint } from "@/lib/benchmark-performance";
 import { addDays, type ReviewPeriod } from "@/lib/mcp/periods";
 import { getContributionAdjustedPerformance, getPortfolioActivity } from "@/lib/portfolio-analytics";
 import type { PortfolioSnapshot } from "@/lib/portfolio-snapshots";
@@ -110,6 +112,7 @@ export function buildPeriodReview({
   snapshots,
   transactions,
   benchmarkPoints,
+  holdings = [],
   inrToAedRate,
   today,
 }: {
@@ -117,6 +120,7 @@ export function buildPeriodReview({
   snapshots: PortfolioSnapshot[];
   transactions: PortfolioTransaction[];
   benchmarkPoints: BenchmarkPoint[] | null;
+  holdings?: Holding[];
   inrToAedRate: number;
   today: string;
 }) {
@@ -145,7 +149,8 @@ export function buildPeriodReview({
         activity.standaloneFeesAed;
   const returnBaseAed = closing.totalInvestedAed + activity.soldCostBasisAed;
   const returnPercent = returnAed !== null && returnBaseAed > 0 ? (returnAed / returnBaseAed) * 100 : null;
-  const benchmark = getBenchmarkPerformance(benchmarkPoints ?? [], opening.snapshotDate, lastDay);
+  const weighted = getWeightedReturns(covered, transactions, inrToAedRate, holdings);
+  const benchmark = indexReturnsOnDates(benchmarkPoints ?? [], [opening.snapshotDate, lastDay]).at(-1);
 
   const dailyReturns = getDailyReturns(covered, transactions, inrToAedRate);
   const byReturn = [...dailyReturns].sort((a, b) => a.percent - b.percent);
@@ -154,8 +159,10 @@ export function buildPeriodReview({
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const notes = [
-    "Values exclude uninvested cash. Amounts are in AED unless a currency is shown.",
-    "returnPercent uses Portflow's own method: gain divided by the cost of the money invested. It is not a time-weighted return, so the S&P 500 comparison is approximate.",
+    "Use twrPercent for period performance and S&P 500 total return comparison. returnPercent is return on cost.",
+    "Weighted returns include cash and use end-of-day flows. Other valuation fields exclude ledger cash. Amounts are in AED unless specified.",
+    "xirrPercent is annualised over the measured period. Short periods can produce extreme rates.",
+    ...weighted.notes,
     "Portflow saves daily totals, not each holding's past value, so it cannot say which holdings drove the period.",
   ];
   if (!hasOpening) {
@@ -168,7 +175,7 @@ export function buildPeriodReview({
   if (periodTransactions.length > MAX_TRADES) {
     notes.push(`Only the first ${MAX_TRADES} of ${periodTransactions.length} transactions are listed.`);
   }
-  if (!benchmark) notes.push("S&P 500 data was not available for this period.");
+  if (benchmark == null) notes.push("S&P 500 data was not available for this period.");
   notes.push(...activity.issues);
 
   return {
@@ -181,6 +188,10 @@ export function buildPeriodReview({
     netInvestedChangeAed: round(performance.estimatedContributionsAed),
     returnAed: roundOrNull(returnAed),
     returnPercent: roundOrNull(returnPercent),
+    twrPercent: roundOrNull(weighted.twrPercent),
+    xirrPercent: roundOrNull(weighted.xirrPercent),
+    openingWithCashAed: roundOrNull(weighted.openingAed),
+    closingWithCashAed: roundOrNull(weighted.closingAed),
     returnBreakdownAed: {
       unrealizedGainChange: roundOrNull(performance.adjustedChangeAed),
       realizedGain: round(activity.realizedGainAed),
@@ -193,11 +204,11 @@ export function buildPeriodReview({
     biggestDrop: getBiggestDrop(dailyReturns, opening.snapshotDate),
     bestDay: describeDay(byReturn.at(-1)),
     worstDay: describeDay(byReturn[0]),
-    sp500: benchmark
+    sp500: benchmark != null
       ? {
-          returnPercent: round(benchmark.returnPercent),
+          returnPercent: round(benchmark),
           differencePercentagePoints:
-            returnPercent === null ? null : round(returnPercent - benchmark.returnPercent),
+            weighted.twrPercent === null ? null : round(weighted.twrPercent - benchmark),
         }
       : null,
     dividendSources: activity.incomeSources.map((source) => ({

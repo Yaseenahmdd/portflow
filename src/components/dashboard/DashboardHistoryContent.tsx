@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import {
-  getBenchmarkPerformance,
-  type BenchmarkPoint,
-} from "@/lib/benchmark-performance";
+import { useMemo, useState, type CSSProperties } from "react";
+import WeightedPerformance, { useWeightedPerformance } from "./WeightedPerformance";
+import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
+import { getBenchmarkReturnSeries, getBenchmarkStartDate } from "@/lib/benchmark-return-series";
+import { BENCHMARKS, getBenchmarkName, type BenchmarkId } from "@/lib/benchmarks";
 import type { ComputedHolding } from "@/lib/constants";
 import { tap } from "@/lib/haptics";
 import {
@@ -17,6 +17,7 @@ import {
   type PortfolioActivityPoint,
 } from "@/lib/portfolio-analytics";
 import type { PortfolioSnapshot } from "@/lib/portfolio-snapshots";
+import { getTotalReturnSeries } from "@/lib/total-return-series";
 import { getTransactionPerformance } from "@/lib/transaction-performance";
 import type { PortfolioTransaction } from "@/lib/transactions";
 import { formatMoney, formatOrMask } from "@/lib/utils";
@@ -28,20 +29,6 @@ interface DashboardHistoryContentProps {
   transactions: PortfolioTransaction[];
   inrToAedRate: number;
   isAmountsVisible: boolean;
-}
-
-interface BenchmarkApiResponse {
-  success?: boolean;
-  data?: {
-    points?: BenchmarkPoint[];
-  };
-  error?: string;
-}
-
-interface BenchmarkLoadState {
-  rangeKey: string;
-  points: BenchmarkPoint[];
-  error: string | null;
 }
 
 function formatSignedMoney(value: number, currency: DisplayCurrency, isVisible: boolean) {
@@ -154,60 +141,23 @@ export default function DashboardHistoryContent({
   const [selectedRange, setSelectedRange] = useState<HistoryRange>("1M");
   const [activityBreakdownOpen, setActivityBreakdownOpen] = useState(false);
   const [mobileActivityLimit, setMobileActivityLimit] = useState(10);
-  const [benchmarkState, setBenchmarkState] = useState<BenchmarkLoadState>({
-    rangeKey: "",
-    points: [],
-    error: null,
-  });
-  const benchmarkDateRange = useMemo(() => {
-    const dates = snapshots
-      .map((snapshot) => snapshot.snapshotDate)
-      .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
-      .sort((a, b) => a.localeCompare(b));
-
-    if (!dates.length) return null;
-    return { startDate: dates[0], endDate: dates[dates.length - 1] };
-  }, [snapshots]);
-  const benchmarkRangeKey = benchmarkDateRange
-    ? `${benchmarkDateRange.startDate}:${benchmarkDateRange.endDate}`
-    : "";
-  const benchmarkStateIsCurrent = benchmarkState.rangeKey === benchmarkRangeKey;
-  const benchmarkError = benchmarkStateIsCurrent ? benchmarkState.error : null;
-  const benchmarkLoading = Boolean(benchmarkRangeKey && !benchmarkStateIsCurrent);
-
-  useEffect(() => {
-    if (!benchmarkDateRange) return;
-
-    const controller = new AbortController();
-    const params = new URLSearchParams({
-      start: benchmarkDateRange.startDate,
-      end: benchmarkDateRange.endDate,
-    });
-
-    fetch(`/api/prices/benchmark?${params}`, { signal: controller.signal })
-      .then(async (response) => {
-        const result = (await response.json()) as BenchmarkApiResponse;
-        if (!response.ok || !result.success || !Array.isArray(result.data?.points)) {
-          throw new Error(result.error || "S&P 500 data is unavailable");
-        }
-        return result.data.points;
-      })
-      .then((points) => setBenchmarkState({ rangeKey: benchmarkRangeKey, points, error: null }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setBenchmarkState({
-          rangeKey: benchmarkRangeKey,
-          points: [],
-          error: error instanceof Error ? error.message : "S&P 500 data is unavailable",
-        });
-      });
-
-    return () => controller.abort();
-  }, [benchmarkDateRange, benchmarkRangeKey]);
+  const [benchmark, setBenchmark] = useState<BenchmarkId>("sp500");
+  const benchmarkStart = useMemo(
+    () => getBenchmarkStartDate(snapshots, transactions),
+    [snapshots, transactions]
+  );
+  const benchmarkHistory = useBenchmarkHistory(
+    benchmark,
+    benchmarkStart,
+    snapshots[snapshots.length - 1]?.snapshotDate
+  );
 
   const filteredSnapshots = useMemo(
     () => filterSnapshotsByRange(snapshots, selectedRange),
     [selectedRange, snapshots]
+  );
+  const weighted = useWeightedPerformance(
+    filteredSnapshots, snapshots, transactions, inrToAedRate, holdings, benchmarkHistory.points
   );
   const performance = useMemo(
     () => getContributionAdjustedPerformance(filteredSnapshots, selectedRange === "ALL"),
@@ -256,24 +206,33 @@ export default function DashboardHistoryContent({
   const activityReturnPercent = activityReturnBase > 0
     ? (activityAdjustedReturn / activityReturnBase) * 100
     : null;
-  const benchmarkPerformance = useMemo(
-    () =>
-      getBenchmarkPerformance(
-        benchmarkStateIsCurrent ? benchmarkState.points : [],
-        firstSnapshot?.snapshotDate,
-        latestSnapshot?.snapshotDate
-      ),
-    [
-      benchmarkState.points,
-      benchmarkStateIsCurrent,
-      firstSnapshot?.snapshotDate,
-      latestSnapshot?.snapshotDate,
-    ]
-  );
-  const relativePerformance =
-    activityReturnPercent !== null && benchmarkPerformance
-      ? activityReturnPercent - benchmarkPerformance.returnPercent
-      : null;
+  const comparison = useMemo(() => {
+    const options = { inrToAedRate, includeOpeningGain: selectedRange === "ALL" };
+    const benchmarkSeries = getBenchmarkReturnSeries(
+      filteredSnapshots,
+      transactions,
+      benchmarkHistory.points,
+      options
+    );
+    const own = getTotalReturnSeries(filteredSnapshots, transactions, options).at(-1);
+    const index = benchmarkSeries?.points.at(-1);
+    if (
+      (filteredSnapshots.length < 2 && selectedRange !== "ALL") ||
+      own?.gainAed == null ||
+      own.returnPercent === null ||
+      index?.gainAed == null ||
+      index.returnPercent === null
+    ) {
+      return null;
+    }
+    return {
+      ownAed: own.gainAed,
+      ownPercent: own.returnPercent,
+      indexAed: index.gainAed,
+      indexPercent: index.returnPercent,
+      differenceAed: own.gainAed - index.gainAed,
+    };
+  }, [benchmarkHistory.points, filteredSnapshots, inrToAedRate, selectedRange, transactions]);
   const dateSpan =
     firstSnapshot && latestSnapshot
       ? firstSnapshot.snapshotDate === latestSnapshot.snapshotDate
@@ -312,6 +271,10 @@ export default function DashboardHistoryContent({
               }}
             />
           </div>
+        </div>
+        <div className="px-4 sm:px-5">
+          <WeightedPerformance data={weighted} label={selectedRange === "ALL" ? "All-time" : selectedRange}
+            benchmark={getBenchmarkName(benchmark)} />
         </div>
         <div className="grid grid-cols-2 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-4">
           <BreakdownValue
@@ -390,7 +353,7 @@ export default function DashboardHistoryContent({
         </div>
         <div className="grid grid-cols-2 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default xl:grid-cols-5">
           <BreakdownValue
-            label="Total return"
+            label="Return on cost"
             value={formatSignedAed(activityAdjustedReturn)}
             detail={activityReturnPercent === null ? "No invested capital" : formatSignedPercent(activityReturnPercent)}
             tone={valueTone(activityAdjustedReturn)}
@@ -464,52 +427,63 @@ export default function DashboardHistoryContent({
       </section>
 
       <section className="dashboard-card overflow-hidden rounded-xl border border-border-default bg-bg-card">
-        <div className="border-b border-border-default px-4 py-3 sm:px-5">
+        <div className="flex flex-col gap-3 border-b border-border-default px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div>
           <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
-            S&amp;P 500 Benchmark
+            If you&apos;d bought the {getBenchmarkName(benchmark)}
           </h2>
           <p className="mt-1 text-xs text-text-muted">
-            {benchmarkPerformance
-              ? `${formatDate(benchmarkPerformance.startDate)} – ${formatDate(benchmarkPerformance.endDate)} · Price return, excluding dividends.`
-              : benchmarkLoading
+            {comparison
+              ? "Same amounts, same dates, dividends included."
+              : benchmarkHistory.loading
                 ? "Loading market comparison…"
-                : benchmarkError || "Not enough overlapping market history for this period."}
+                : benchmarkHistory.error || "Not enough history for this period."}
           </p>
+          </div>
+          <div className="flex shrink-0 rounded-lg border border-border-subtle bg-bg-elevated p-0.5" role="group" aria-label="Select benchmark">
+            {BENCHMARKS.map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={benchmark === id}
+                onClick={() => {
+                  tap();
+                  setBenchmark(id);
+                }}
+                className={`min-h-9 flex-1 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors ${
+                  benchmark === id
+                    ? "bg-bg-card text-text-primary ring-1 ring-border-default"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-px bg-border-subtle sm:gap-0 sm:bg-transparent sm:divide-x sm:divide-border-default">
-          <BreakdownValue
-            label="Your portfolio"
-            value={activityReturnPercent === null ? "—" : formatSignedPercent(activityReturnPercent)}
-            detail="Activity-adjusted return"
-            tone={valueTone(activityReturnPercent)}
-            hideDetailOnMobile
-          />
-          <BreakdownValue
-            label="S&P 500"
-            value={
-              benchmarkLoading
-                ? "Loading…"
-                : benchmarkPerformance
-                  ? formatSignedPercent(benchmarkPerformance.returnPercent)
-                  : "—"
-            }
-            detail="Index price return"
-            tone={valueTone(benchmarkPerformance?.returnPercent ?? null)}
-            hideDetailOnMobile
-          />
-          <BreakdownValue
-            label="Ahead / behind"
-            value={relativePerformance === null ? "—" : formatSignedPercent(relativePerformance)}
-            detail={
-              relativePerformance === null
-                ? "Waiting for comparable data"
-                : relativePerformance >= 0
-                  ? "Ahead of the S&P 500"
-                  : "Behind the S&P 500"
-            }
-            tone={valueTone(relativePerformance)}
-            hideDetailOnMobile
-          />
+        <div className="divide-y divide-border-subtle sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:divide-border-default">
+          {[
+            { label: "Your return", value: comparison?.ownAed, percent: comparison?.ownPercent },
+            { label: `${getBenchmarkName(benchmark)} return`, value: comparison?.indexAed, percent: comparison?.indexPercent },
+          ].map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:px-5 sm:py-4">
+              <div className="text-[13px] font-medium text-text-muted">{row.label}</div>
+              <div className={`text-right font-mono tabular-nums sm:mt-1.5 sm:text-left ${valueTone(row.value ?? null)}`}>
+                <div className="text-base font-semibold sm:text-lg">
+                  {row.value === undefined ? "—" : formatSignedAed(row.value)}
+                </div>
+                {row.percent === undefined ? null : <div className="text-xs">{formatSignedPercent(row.percent)}</div>}
+              </div>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:px-5 sm:py-4">
+            <div className="text-[13px] font-medium text-text-muted">
+              {comparison && comparison.differenceAed < 0 ? "Behind by" : "Ahead by"}
+            </div>
+            <div className={`text-right font-mono text-base font-semibold tabular-nums sm:mt-1.5 sm:text-left sm:text-lg ${valueTone(comparison?.differenceAed ?? null)}`}>
+              {comparison ? formatAed(Math.abs(comparison.differenceAed)) : "—"}
+            </div>
+          </div>
         </div>
       </section>
 

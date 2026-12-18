@@ -1,4 +1,5 @@
-import { fetchSp500History } from "@/lib/api/historical-prices";
+import { fetchBenchmarkHistory } from "@/lib/api/historical-prices";
+import { getBenchmarkName, isBenchmarkId } from "@/lib/benchmarks";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,32 +29,37 @@ export async function GET(request: Request) {
   }
 
   const params = new URL(request.url).searchParams;
+  const benchmark = params.get("index") ?? "sp500";
   const startDate = params.get("start");
   const endDate = params.get("end");
+
+  if (!isBenchmarkId(benchmark)) {
+    return Response.json({ success: false, error: "Unknown benchmark" }, { status: 400 });
+  }
 
   if (!isValidDateKey(startDate) || !isValidDateKey(endDate) || startDate > endDate) {
     return Response.json({ success: false, error: "Invalid benchmark date range" }, { status: 400 });
   }
 
   try {
-    const points = await fetchSp500History(addDays(startDate, -7), endDate);
+    const points = await fetchBenchmarkHistory(benchmark, addDays(startDate, -7), endDate);
     if (points.length < 2) {
-      throw new Error("Not enough S&P 500 history returned");
+      throw new Error("Not enough history returned");
     }
 
     return Response.json({
       success: true,
       data: {
-        symbol: "^GSPC",
-        name: "S&P 500",
+        id: benchmark,
+        name: getBenchmarkName(benchmark),
         points,
       },
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("[prices/benchmark] S&P 500 history unavailable", error);
+    console.error(`[prices/benchmark] ${benchmark} history unavailable`, error);
     return Response.json(
-      { success: false, error: "S&P 500 data is temporarily unavailable" },
+      { success: false, error: `${getBenchmarkName(benchmark)} data is temporarily unavailable` },
       { status: 503 }
     );
   }

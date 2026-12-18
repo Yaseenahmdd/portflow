@@ -35,11 +35,11 @@ function normalizePlatform(platform: string) {
   return platform.trim() || "Unassigned";
 }
 
-function accountKey(platform: string, currency: Currency) {
+export function accountKey(platform: string, currency: Currency) {
   return `${normalizePlatform(platform).toLowerCase()}|${currency}`;
 }
 
-function getAedRate(currency: Currency, inrToAedRate: number) {
+export function getAedRate(currency: Currency, inrToAedRate: number) {
   if (currency === "AED") return 1;
   if (currency === "USD") return USD_TO_AED_RATE;
   return inrToAedRate;
@@ -47,6 +47,24 @@ function getAedRate(currency: Currency, inrToAedRate: number) {
 
 function isHistoricalImportedBuy(transaction: PortfolioTransaction) {
   return transaction.type === "buy" && transaction.id.startsWith(IMPORTED_PURCHASE_PREFIX);
+}
+
+/** Native currency legs. The performance ledger also replays imported trades. */
+export function postCashMovement(
+  transaction: PortfolioTransaction,
+  post: (platform: string, currency: Currency, amount: number) => void
+) {
+  const { type, platform, currency, amount = 0, fees = 0 } = transaction;
+  if (type === "split") return;
+  if (type === "buy" || type === "sell") {
+    const gross = (transaction.quantity || 0) * (transaction.price || 0);
+    post(platform, currency, (type === "buy" ? -gross : gross) - fees);
+    return;
+  }
+  post(platform, currency, type === "deposit" || type === "dividend" ? amount : -amount);
+  if (type === "fx" && transaction.targetCurrency) {
+    post(platform, transaction.targetCurrency, transaction.targetAmount || 0);
+  }
 }
 
 export function getCashBalances(
@@ -91,34 +109,7 @@ export function getCashBalances(
       continue;
     }
 
-    if (transaction.type === "buy") {
-      const cost = (transaction.quantity || 0) * (transaction.price || 0) + (transaction.fees || 0);
-      updateAccount(transaction.platform, transaction.currency, -cost);
-      continue;
-    }
-
-    if (transaction.type === "sell") {
-      const proceeds = (transaction.quantity || 0) * (transaction.price || 0) - (transaction.fees || 0);
-      updateAccount(transaction.platform, transaction.currency, proceeds);
-      continue;
-    }
-
-    if (transaction.type === "deposit" || transaction.type === "dividend") {
-      updateAccount(transaction.platform, transaction.currency, transaction.amount || 0);
-      continue;
-    }
-
-    if (transaction.type === "withdrawal" || transaction.type === "fee") {
-      updateAccount(transaction.platform, transaction.currency, -(transaction.amount || 0));
-      continue;
-    }
-
-    if (transaction.type === "fx") {
-      updateAccount(transaction.platform, transaction.currency, -(transaction.amount || 0));
-      if (transaction.targetCurrency) {
-        updateAccount(transaction.platform, transaction.targetCurrency, transaction.targetAmount || 0);
-      }
-    }
+    postCashMovement(transaction, updateAccount);
   }
 
   const representedAccounts = new Set(
