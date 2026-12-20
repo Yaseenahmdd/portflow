@@ -7,11 +7,13 @@ import DashboardHoldingsContent from "@/components/dashboard/DashboardHoldingsCo
 import DashboardPullToRefreshIndicator from "@/components/dashboard/DashboardPullToRefreshIndicator";
 import DashboardRefreshNotices from "@/components/dashboard/DashboardRefreshNotices";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
+import { useDeleteHolding } from "@/hooks/useDeleteHolding";
 import type { Holding } from "@/lib/constants";
 import { downloadPositionsWorkbook } from "@/lib/positions-export";
 
 export default function DashboardHoldingsPage() {
   const router = useRouter();
+  const deleteHolding = useDeleteHolding();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHolding, setEditingHolding] = useState<Holding | null>(null);
   const {
@@ -24,25 +26,15 @@ export default function DashboardHoldingsPage() {
     refreshFailures,
     refreshError,
     computedHoldings,
-    transactions,
     activityEngineReady,
     activityManagedHoldingIds,
     saveHolding,
-    deleteHolding,
     updatePrice,
   } = useDashboardStateContext();
 
   // Fully sold positions stay in the store (their Activity entries link to them)
   // but are not shown as open positions.
   const openHoldings = computedHoldings.filter((holding) => holding.quantity > 0);
-
-  const handleDeleteHolding = (holdingId: string) => {
-    if (transactions.some((transaction) => transaction.holdingId === holdingId)) {
-      window.alert("Delete this holding's Activity entries first. Its position is managed by Activity.");
-      return;
-    }
-    deleteHolding(holdingId);
-  };
 
   const handleSaveHolding = (holding: Holding) => {
     saveHolding(holding);
@@ -77,7 +69,7 @@ export default function DashboardHoldingsPage() {
             setEditingHolding(holding);
             setModalOpen(true);
           }}
-          onDelete={handleDeleteHolding}
+          onDelete={deleteHolding}
           onPriceUpdate={updatePrice}
           onAddHolding={() => {
             setEditingHolding(null);

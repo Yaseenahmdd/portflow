@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useState, type CSSProperties } from "react"
 import { useRememberedState } from "@/hooks/useRememberedState";
 import { ASSET_CLASS_OPTIONS, GEOGRAPHY_OPTIONS, RISK_OPTIONS, type ComputedHolding, type Holding } from "@/lib/constants";
 import { tap, toggle, medium, destructive as hapticDestructive } from "@/lib/haptics";
-import { formatOrMask, formatQuoteAge, timeAgo } from "@/lib/utils";
+import { formatOrMask, formatQuoteAge } from "@/lib/utils";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 
 interface Props {
@@ -27,7 +27,7 @@ const MOBILE_QUICK_FILTERS: MobileQuickFilter[] = [
   { label: "US", key: "geography", value: "US" },
   { label: "UAE", key: "geography", value: "UAE" },
   { label: "Crypto", key: "assetClass", value: "Crypto" },
-  { label: "Mutual funds", key: "assetClass", value: "Mutual Funds" },
+  { label: "Funds", key: "assetClass", value: "Mutual Funds" },
 ];
 type FilterState = {
   platform: string;
@@ -267,9 +267,9 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
     closeMobileSortMenu();
   }
 
-  function cycleMobileMode() {
+  function selectMobileMode(mode: "value" | "pl") {
     toggle();
-    setMobileColumn3Mode((current) => (current === "value" ? "pl" : "value"));
+    setMobileColumn3Mode(mode);
   }
 
   function handleDeleteClick(holding: ComputedHolding) {
@@ -326,10 +326,6 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
     return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
   }
 
-  function getMobileModeLabel(mode: "value" | "pl") {
-    return mode === "pl" ? "Profit and loss with invested amount" : "Value with today's change";
-  }
-
   function getMobileValueTone(value: number) {
     if (value > 0) return "text-accent-gain";
     if (value < 0) return "text-accent-loss";
@@ -350,6 +346,24 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
     }
   }
 
+  function getMobileSortSummary() {
+    const ascending = mobileSortDir === "asc";
+    switch (mobileSortKey) {
+      case "returnPct":
+        return ascending ? "Lowest return first" : "Best return first";
+      case "dayChangePct":
+        return ascending ? "Lowest today first" : "Best today first";
+      case "stockName":
+        return ascending ? "A to Z" : "Z to A";
+      default:
+        return ascending ? "Smallest first" : "Largest first";
+    }
+  }
+
+  // The chips already show a plain geography or class choice.
+  const hasSheetFilters =
+    filters.platform !== "All" || filters.risk !== "All" || !MOBILE_QUICK_FILTERS.some(isQuickFilterActive);
+
   function clearAllFilters() {
     tap();
     setFilters({ ...DEFAULT_MOBILE_FILTERS, search: "" });
@@ -365,11 +379,11 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
               <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.025em] text-text-primary">Holdings</h2>
             </div>
             <span className="hidden text-sm text-text-muted sm:inline">{holdings.length} holdings</span>
+            <span className="text-[13px] text-text-muted sm:hidden">
+              {hasActiveFilters ? `${filteredHoldings.length} of ${holdings.length}` : holdings.length}
+            </span>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="font-mono text-xs text-text-muted sm:hidden">
-              {filteredHoldings.length} of {holdings.length}
-            </div>
+          <div className="flex items-center gap-1 sm:gap-3">
             {hasActiveFilters ? (
               <>
                 <div className="hidden text-sm text-text-muted sm:block">
@@ -392,7 +406,7 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
                   if (mobileSearchOpen) setFilters((current) => ({ ...current, search: "" }));
                   setMobileSearchOpen((open) => !open);
                 }}
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-default text-text-secondary transition-[background-color,color,transform] active:scale-[0.97] sm:hidden ${mobileSearchOpen ? "bg-bg-elevated text-text-primary" : "bg-bg-card"}`}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-[background-color,color,transform] active:scale-[0.97] sm:hidden ${mobileSearchOpen ? "bg-bg-elevated text-text-primary" : "text-text-secondary"}`}
                 aria-label={mobileSearchOpen ? "Close search" : "Search holdings"}
                 aria-expanded={mobileSearchOpen}
               >
@@ -405,11 +419,21 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
                 </svg>
               </button>
             ) : null}
+            <button
+              type="button"
+              onClick={() => { tap(); openMobileFiltersMenu(); }}
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-lg transition-[background-color,color,transform] active:scale-[0.97] sm:hidden ${hasSheetFilters ? "bg-accent-violet-bg text-text-primary" : "text-text-secondary"}`}
+              aria-label={hasSheetFilters ? `Filters, ${activeFilterCount} active` : "Filters"}
+            >
+              <svg className="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M7 12h10M10 18h4" />
+              </svg>
+            </button>
             {onExport && holdings.length > 0 ? (
               <button
                 type="button"
                 onClick={() => { tap(); onExport(); }}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-default bg-bg-card text-text-secondary transition-[background-color,color,transform] hover:bg-bg-elevated hover:text-text-primary active:scale-[0.97]"
+                className="hidden h-10 w-10 items-center justify-center rounded-lg border border-border-default bg-bg-card text-text-secondary transition-[background-color,color,transform] hover:bg-bg-elevated hover:text-text-primary active:scale-[0.97] sm:inline-flex"
                 aria-label="Export to Excel"
                 title="Export to Excel"
               >
@@ -462,21 +486,6 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => { tap(); openMobileFiltersMenu(); }}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[12px] font-medium ${
-                filters.platform !== "All" || filters.risk !== "All"
-                  ? "border-accent-violet bg-accent-violet-bg text-text-primary"
-                  : "border-border-default bg-bg-card text-text-secondary"
-              }`}
-              aria-label="More filters"
-            >
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M7 12h10M10 18h4" />
-              </svg>
-              {activeFilterCount ? <span>{activeFilterCount}</span> : null}
-            </button>
           </div>
         </div>
 
@@ -489,33 +498,33 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
         </div>
       </div>
 
-      <div className="mb-2 mt-3 px-3 sm:hidden">
-        <div className="flex items-center gap-2">
+      <div className="sm:hidden">
+        <div className="flex items-center justify-between gap-2 px-4">
           <button
             type="button"
             onClick={() => { tap(); openMobileSortMenu(); }}
-            className={`inline-flex h-9 flex-1 items-center justify-between gap-2 rounded-lg border border-border-subtle px-3 text-[11px] font-medium ${mobileSortKey && !(mobileSortKey === "currentValue" && mobileSortDir === "desc") ? "bg-accent-violet-bg text-text-primary" : "bg-bg-card text-text-secondary"}`}
-            aria-label="Sort holdings"
+            className="inline-flex h-11 items-center gap-1 text-[12px] font-medium text-text-secondary"
+            aria-label={`Sort holdings. Now: ${getMobileSortSummary()}`}
             aria-expanded={mobileSortMenuOpen}
           >
-            <span className="truncate">
-              {mobileSortKey ? `Sort: ${getMobileSortOptionLabel(mobileSortKey)} ${mobileSortDir === "asc" ? "↑" : "↓"}` : "Sort"}
-            </span>
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h12M3 18h6" />
+            {getMobileSortSummary()}
+            <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m5 8 5 5 5-5" />
             </svg>
           </button>
-          <button
-            type="button"
-            onClick={cycleMobileMode}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-border-subtle bg-bg-card px-2.5 text-[11px] font-medium text-text-primary"
-            aria-label={`Switch display. Showing: ${getMobileModeLabel(mobileColumn3Mode)}`}
-          >
-            <span>{mobileColumn3Mode === "value" ? "Value" : "P/L"}</span>
-            <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h8m0 0l-3-3m3 3l-3 3m3 7H8m0 0l3-3m-3 3l3 3" />
-            </svg>
-          </button>
+          <div className="-mr-2 flex" role="group" aria-label="Show in the list">
+            {(["value", "pl"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => selectMobileMode(mode)}
+                aria-pressed={mobileColumn3Mode === mode}
+                className={`h-11 min-w-11 px-2 text-[12px] ${mobileColumn3Mode === mode ? "font-semibold text-text-primary" : "font-medium text-text-muted"}`}
+              >
+                {mode === "value" ? "Value" : "P/L"}
+              </button>
+            ))}
+          </div>
         </div>
 
         {mobileSortMenuOpen ? (
@@ -666,6 +675,15 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
               >
                 Apply
               </button>
+              {onExport && holdings.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => { tap(); closeMobileFiltersMenu(); onExport(); }}
+                  className="mt-1 inline-flex min-h-11 w-full items-center justify-center text-[13px] font-medium text-text-secondary"
+                >
+                  Export to Excel
+                </button>
+              ) : null}
             </div>
           </div>
           </div>
@@ -675,98 +693,33 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
       <div className="sm:hidden">
         {mobileSortedHoldings.length ? (
           mobileSortedHoldings.map((holding) => {
-            const allocationPct = getAllocationPct(holding.currentValueAed);
+            const showsValue = mobileColumn3Mode === "value";
+            const percent = showsValue ? holding.dayGainPct : holding.gainLossPct;
             return (
-              <div key={holding.id} className="border-t border-border-default/60 bg-bg-card">
-                <div className="flex items-center justify-between gap-3 px-4 py-3">
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { tap(); onView(holding); }}>
-                    <div className="truncate text-[13px] font-semibold leading-[1.2] text-text-primary">{getMobileAssetName(holding.assetName)}</div>
-                    {holding.priceSession === "pre-market" ? <div className="mt-1 text-[9px] font-semibold text-accent-violet">Pre-market · {timeAgo(holding.priceAsOf || holding.lastPriceUpdate)}</div> : null}
-                    <div className="mt-1.5 flex items-center gap-1.5 text-[10px] leading-none text-text-muted">
-                      <span className="h-1 w-11 shrink-0 overflow-hidden rounded-full bg-bg-elevated" aria-hidden="true">
-                        <span className="block h-full rounded-full bg-accent-violet" style={{ width: `${Math.min(100, allocationPct * 4)}%` }} />
-                      </span>
-                      <span className="truncate">{allocationPct.toFixed(1)}% · {holding.platform}</span>
-                    </div>
-                  </button>
-
-                  <div className="shrink-0 text-right">
-                    {mobileColumn3Mode === "value" ? (
-                      <>
-                        <div className="font-mono text-[12px] font-semibold leading-[1.15] text-text-primary">
-                          {formatPortfolioAmount(holding.currentValueAed)}
-                        </div>
-                        <div className={`mt-1 text-[10px] leading-[1.15] ${holding.dayGainPct === null ? "text-text-muted" : getMobileValueTone(holding.dayGainPct)}`}>
-                          {holding.dayGainPct === null
-                            ? "No 1D data"
-                            : `${holding.dayGainPct >= 0 ? "▲" : "▼"} ${Math.abs(holding.dayGainPct).toFixed(2)}% today`}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className={`font-mono text-[12px] font-semibold leading-[1.15] ${getMobileValueTone(holding.gainLossAed)}`}>
-                          {formatPortfolioAmount(holding.gainLossAed)}{" "}
-                          <span className="text-[10px] font-normal">{formatSignedPercent(holding.gainLossPct)}</span>
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] leading-[1.15] text-text-muted">
-                          {formatPortfolioAmountWithoutCurrency(holding.investedAmountAed)} invested
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => { tap(); setActionMenuId((current) => (current === holding.id ? null : holding.id)); }}
-                    className="-mr-1 inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-text-muted"
-                    aria-label={`Actions for ${holding.assetName}`}
-                  >
-                    <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-                    </svg>
-                  </button>
-                </div>
-
-            {actionMenuId === holding.id && (
-              <div className="border-t border-slate-50 bg-slate-50/50 px-4 py-3">
-                {pendingDeleteId === holding.id ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-red-600">Delete {holding.assetName}?</span>
-                    <button
-                      onClick={() => confirmDelete(holding.id)}
-                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      onClick={() => setPendingDeleteId(null)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => {
-                        onEdit(holding);
-                        setActionMenuId(null);
-                      }}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm"
-                    >
-                      Edit Holding
-                    </button>
-                    <button
-                      onClick={() => handleDeleteClick(holding)}
-                      className="rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 shadow-sm"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-              </div>
+              <button
+                key={holding.id}
+                type="button"
+                onClick={() => { tap(); onView(holding); }}
+                className="flex w-full items-center justify-between gap-4 border-t border-border-default/60 px-4 py-3 text-left transition-colors active:bg-bg-elevated"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-semibold leading-5 text-text-primary">{getMobileAssetName(holding.assetName)}</span>
+                  <span className="mt-0.5 block truncate text-[12px] leading-4 text-text-muted">
+                    {holding.platform} · {showsValue
+                      ? `${getAllocationPct(holding.currentValueAed).toFixed(1)}%`
+                      : `${formatPortfolioAmountWithoutCurrency(holding.investedAmountAed)} invested`}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={`block font-mono text-[13px] font-semibold leading-5 tabular-nums ${showsValue ? "text-text-primary" : getMobileValueTone(holding.gainLossAed)}`}>
+                    {formatPortfolioAmount(showsValue ? holding.currentValueAed : holding.gainLossAed)}
+                  </span>
+                  <span className={`mt-0.5 block text-[12px] leading-4 tabular-nums ${percent === null ? "text-text-muted" : getMobileValueTone(percent)}`}>
+                    {showsValue && holding.priceSession === "pre-market" ? <span className="mr-1 text-text-muted" title="Pre-market price">Pre</span> : null}
+                    {percent === null ? "No 1D data" : formatSignedPercent(percent)}
+                  </span>
+                </span>
+              </button>
             );
           })
         ) : (
