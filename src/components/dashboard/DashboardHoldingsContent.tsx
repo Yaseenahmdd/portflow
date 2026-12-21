@@ -12,6 +12,8 @@ interface DashboardHoldingsContentProps {
   onPriceUpdate: (id: string, price: number) => void;
   onAddHolding: () => void;
   onExport?: () => void;
+  soldCount?: number;
+  onShowSold?: () => void;
 }
 
 export default function DashboardHoldingsContent({
@@ -23,6 +25,8 @@ export default function DashboardHoldingsContent({
   onPriceUpdate,
   onAddHolding,
   onExport,
+  soldCount,
+  onShowSold,
 }: DashboardHoldingsContentProps) {
   return (
     <HoldingsTable
@@ -34,6 +38,8 @@ export default function DashboardHoldingsContent({
       onPriceUpdate={onPriceUpdate}
       onAddHolding={onAddHolding}
       onExport={onExport}
+      soldCount={soldCount}
+      onShowSold={onShowSold}
     />
   );
 }

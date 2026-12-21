@@ -16,6 +16,9 @@ interface Props {
   onPriceUpdate: (id: string, price: number) => void;
   onAddHolding: () => void;
   onExport?: () => void;
+  /** Fully sold positions, opened from the filters menu. */
+  soldCount?: number;
+  onShowSold?: () => void;
 }
 
 type MobileSortKey = "currentValue" | "returnPct" | "dayChangePct" | "stockName";
@@ -45,7 +48,7 @@ const DEFAULT_MOBILE_FILTERS: MobileFilterState = {
   risk: "All",
 };
 
-export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEdit, onDelete, onPriceUpdate, onAddHolding, onExport }: Props) {
+export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEdit, onDelete, onPriceUpdate, onAddHolding, onExport, soldCount = 0, onShowSold }: Props) {
   const { displayCurrency, convertAed } = useDisplayCurrency();
   const formatPortfolioAmount = (value: number) =>
     formatOrMask(convertAed(value), displayCurrency, isAmountsVisible);
@@ -429,6 +432,15 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M7 12h10M10 18h4" />
               </svg>
             </button>
+            {onShowSold && soldCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => { tap(); onShowSold(); }}
+                className="hidden min-h-10 items-center px-1 text-[13px] text-text-muted hover:text-text-secondary sm:inline-flex"
+              >
+                Sold ({soldCount})
+              </button>
+            ) : null}
             {onExport && holdings.length > 0 ? (
               <button
                 type="button"
@@ -682,6 +694,15 @@ export default function HoldingsTable({ holdings, isAmountsVisible, onView, onEd
                   className="mt-1 inline-flex min-h-11 w-full items-center justify-center text-[13px] font-medium text-text-secondary"
                 >
                   Export to Excel
+                </button>
+              ) : null}
+              {onShowSold && soldCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => { tap(); closeMobileFiltersMenu(); onShowSold(); }}
+                  className="inline-flex min-h-11 w-full items-center justify-center text-[13px] font-medium text-text-secondary"
+                >
+                  Sold positions ({soldCount})
                 </button>
               ) : null}
             </div>
