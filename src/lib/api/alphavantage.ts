@@ -44,6 +44,16 @@ interface YahooChartResult {
   indicators?: { quote?: Array<{ close?: Array<number | null> }> };
 }
 
+function isUsListing(symbol: string) {
+  return !symbol.startsWith("NSE:") && !isHongKongTicker(symbol) && !isLondonTicker(symbol);
+}
+
+function getOpenPreMarket(result: YahooChartResult, symbol: string, nowSeconds: number) {
+  const pre = result.meta?.currentTradingPeriod?.pre;
+  if (!isUsListing(symbol) || !pre?.start || !pre.end) return null;
+  return nowSeconds >= pre.start && nowSeconds < pre.end ? { start: pre.start } : null;
+}
+
 export function selectYahooQuote(result: YahooChartResult, symbol: string, nowSeconds = Math.floor(Date.now() / 1000)): StockQuote | null {
   const meta = result.meta;
   if (!meta) return null;
@@ -51,13 +61,12 @@ export function selectYahooQuote(result: YahooChartResult, symbol: string, nowSe
   if (isLondonTicker(symbol) && meta.currency !== "USD") return null;
 
   let previousClose = meta.chartPreviousClose ?? meta.previousClose ?? 0;
-  const pre = meta.currentTradingPeriod?.pre;
-  const isUsSymbol = !symbol.startsWith("NSE:") && !isHongKongTicker(symbol) && !isLondonTicker(symbol);
+  const pre = getOpenPreMarket(result, symbol, nowSeconds);
   let price = meta.regularMarketPrice;
   let priceSession: StockQuote["priceSession"];
   let priceAsOf = meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : undefined;
 
-  if (isUsSymbol && pre?.start && pre?.end && nowSeconds >= pre.start && nowSeconds < pre.end) {
+  if (pre) {
     const closes = result.indicators?.quote?.[0]?.close ?? [];
     const timestamps = result.timestamp ?? [];
     for (let index = timestamps.length - 1; index >= 0; index -= 1) {
@@ -113,26 +122,49 @@ async function fetchHkdToUsdRate(): Promise<number> {
   return 1 / HKD_PER_USD_PEG;
 }
 
+async function fetchYahooChart(symbol: string, query: string): Promise<YahooChartResult> {
+  const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${toYahooSymbol(symbol)}?${query}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Yahoo Finance error: ${res.status}`);
+  }
+
+  return (await res.json())?.chart?.result?.[0] ?? {};
+}
+
+/**
+ * Yahoo's range=1d can keep returning the previous session until the market
+ * opens, so ask for today's pre-market window by its start and end times.
+ */
+async function fetchPreMarketQuote(symbol: string, preStart: number, nowSeconds: number): Promise<StockQuote | null> {
+  try {
+    const query = `interval=1m&period1=${preStart}&period2=${nowSeconds + 60}&includePrePost=true`;
+    const quote = selectYahooQuote(await fetchYahooChart(symbol, query), symbol, nowSeconds);
+    return quote?.priceSession === "pre-market" ? quote : null;
+  } catch (err) {
+    console.error(`Yahoo Finance: failed to fetch pre-market ${symbol}:`, err);
+    return null;
+  }
+}
+
 export async function fetchStockQuote(symbol: string): Promise<StockQuote | null> {
   try {
-    const yahooSymbol = toYahooSymbol(symbol);
-
-    const isUsSymbol = !symbol.startsWith("NSE:") && !isHongKongTicker(symbol) && !isLondonTicker(symbol);
-    const query = isUsSymbol ? "interval=1m&range=1d&includePrePost=true" : "interval=1d&range=1d";
-    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?${query}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      },
-    });
-
-    if (!res.ok) {
-      throw new Error(`Yahoo Finance error: ${res.status}`);
+    const result = await fetchYahooChart(
+      symbol,
+      isUsListing(symbol) ? "interval=1m&range=1d&includePrePost=true" : "interval=1d&range=1d"
+    );
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const quote = selectYahooQuote(result, symbol, nowSeconds);
+    const pre = getOpenPreMarket(result, symbol, nowSeconds);
+    if (pre && quote?.priceSession !== "pre-market") {
+      return (await fetchPreMarketQuote(symbol, pre.start, nowSeconds)) ?? quote;
     }
-
-    const data = await res.json();
-    const quote = selectYahooQuote(data?.chart?.result?.[0] ?? {}, symbol);
     if (quote && isHongKongTicker(symbol)) {
       // Holdings are stored in USD, so convert the HKD quote.
       const rate = await fetchHkdToUsdRate();
