@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import PwaRegistration from "@/components/PwaRegistration";
-import "@fontsource-variable/ibm-plex-sans/wght.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
+import { splashStartupImages } from "@/lib/pwa/splash";
+import { THEME_COLORS, themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,13 +12,23 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
+    // iOS 26 blurs the status bar under "black-translucent"; with "default"
+    // it takes the colour of the solid header below it.
     statusBarStyle: "default",
     title: "Portflow",
+    startupImage: splashStartupImages(),
+  },
+  formatDetection: {
+    telephone: false,
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14202d",
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
 };
 
 export default function RootLayout({
@@ -29,10 +37,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    // The boot script sets the theme class before the first paint, so React
+    // sees a class it did not render.
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
-        <PwaRegistration />
-        {children}
+        <PwaRegistration>{children}</PwaRegistration>
       </body>
     </html>
   );

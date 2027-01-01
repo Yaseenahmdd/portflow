@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ALLOCATION_CLASS_OPTIONS, ASSET_CLASS_OPTIONS, CURRENCY_OPTIONS, GEOGRAPHY_OPTIONS, PLATFORM_OPTIONS, RISK_OPTIONS, type Currency, type Holding } from "@/lib/constants";
-import { tap, success as hapticSuccess } from "@/lib/haptics";
 import { computeHolding, formatMoney, toNumber } from "@/lib/utils";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 
@@ -98,7 +97,6 @@ export default function HoldingModal({
     if (!form.assetName.trim()) return;
     const platform = usesCustomPlatform ? customPlatformName.trim() : form.platform.trim();
     if (!platform) return;
-    hapticSuccess();
     onSave({
       ...form,
       platform,
@@ -129,24 +127,34 @@ export default function HoldingModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain p-4 sm:items-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-slate-900/20 backdrop-blur-sm" />
+    <div className="e-form-overlay" onClick={onClose}>
       <div
-        className="relative my-6 max-h-[calc(100dvh-3rem)] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-200 sm:max-h-[90vh] sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="holding-form-title"
+        className="e-form-sheet max-w-4xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="e-form-bar">
+            <button type="button" onClick={() => { onClose(); }} className="app-press justify-self-start text-[17px] text-accent">
+              Cancel
+            </button>
+            <h2 id="holding-form-title" className="text-[17px] font-semibold text-text-primary">{holding ? "Edit holding" : "Add holding"}</h2>
+            <button type="submit" className="app-press justify-self-end text-[17px] font-semibold text-accent">
+              {holding ? "Save" : "Add"}
+            </button>
+          </div>
           <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">{holding ? "Edit Holding" : "Add Holding"}</h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="text-[14px] leading-5 text-text-secondary">
                 {activityManaged
                   ? "Quantity, average cost, and purchase history are controlled by Activity."
                   : "Portfolio values are normalised to AED. USD uses the AED peg and INR uses the global INR to AED rate from the top of the page."}
               </p>
             </div>
 
-            <div className="grid gap-2 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200 xl:min-w-[300px]">
+            <div className="grid gap-2 rounded-2xl bg-bg-secondary p-4 dark:bg-bg-elevated xl:min-w-[300px]">
               <PreviewRow label="Invested" value={formatMoney(preview.investedAmount, form.currency || "AED")} />
               <PreviewRow label="Current Value" value={formatMoney(preview.currentValue, form.currency || "AED")} />
               <PreviewRow label="AED Rate Used" value={preview.rateToAed.toFixed(4)} />
@@ -156,7 +164,7 @@ export default function HoldingModal({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
             <FormSelect
               label="Platform"
               value={selectedPlatform}
@@ -205,7 +213,7 @@ export default function HoldingModal({
                 <button
                   type="button"
                   onClick={() => setShowAllocationGroup(true)}
-                  className="mt-1 text-sm font-medium text-slate-600 underline-offset-2 transition hover:text-slate-900 hover:underline"
+                  className="mt-1 text-sm font-medium text-text-secondary underline-offset-2 transition hover:text-text-primary hover:underline"
                 >
                   Customize allocation group
                 </button>
@@ -221,7 +229,7 @@ export default function HoldingModal({
             <FormInput label="Sector / Theme" value={form.sector} onChange={(value) => update({ sector: value })} placeholder="Technology, Banking" />
             <FormSelect label="Geography" value={form.geography} options={GEOGRAPHY_OPTIONS} onChange={(value) => update({ geography: value as Holding["geography"] })} />
             <FormSelect label="Risk" value={form.risk} options={RISK_OPTIONS} onChange={(value) => update({ risk: value as Holding["risk"] })} />
-            <FormNumber label="Current Market Price" value={form.currentPrice} onChange={(value) => update({ currentPrice: value })} />
+            <FormNumber label="Current price" value={form.currentPrice} onChange={(value) => update({ currentPrice: value })} />
             <FormSelect
               label="Currency"
               value={form.currency}
@@ -234,35 +242,35 @@ export default function HoldingModal({
             ) : null}
           </div>
 
-          <label className="block text-sm">
-            <span className="mb-1 block text-slate-600">Notes</span>
-            <textarea className="w-full rounded-xl border border-slate-200 px-3 py-2" rows={3} value={form.notes} onChange={(event) => update({ notes: event.target.value })} placeholder="Optional notes" />
+          <label className="block">
+            <span className="e-label">Notes</span>
+            <textarea className="e-field" rows={3} value={form.notes} onChange={(event) => update({ notes: event.target.value })} placeholder="Optional notes" />
           </label>
 
           {/* Purchase History Editor */}
           {activityManaged ? (
-            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 sm:p-5">
-              <h3 className="text-sm font-semibold text-violet-950">Position managed by Activity</h3>
-              <p className="mt-1 text-sm leading-6 text-violet-800">
+            <div className="rounded-2xl bg-accent-violet-bg p-4 sm:p-5">
+              <h3 className="text-[15px] font-semibold text-text-primary">Position managed by Activity</h3>
+              <p className="mt-1 text-sm leading-6 text-text-secondary">
                 Add, edit, or delete buys, sells, and splits in Activity. Holdings will update automatically.
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-lg bg-white px-3 py-2 text-center ring-1 ring-violet-200">
-                  <div className="text-xs text-violet-600">Current quantity</div>
-                  <div className="font-semibold text-violet-950">
+                <div className="rounded-xl bg-bg-card px-3 py-2 text-center">
+                  <div className="text-xs text-accent">Current quantity</div>
+                  <div className="font-semibold text-text-primary">
                     {form.quantity < 1 ? form.quantity.toFixed(7) : form.quantity.toLocaleString()}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white px-3 py-2 text-center ring-1 ring-violet-200">
-                  <div className="text-xs text-violet-600">Average cost</div>
-                  <div className="font-semibold text-violet-950">{formatMoney(form.avgBuyPrice, form.currency)}</div>
+                <div className="rounded-xl bg-bg-card px-3 py-2 text-center">
+                  <div className="text-xs text-accent">Average cost</div>
+                  <div className="font-semibold text-text-primary">{formatMoney(form.avgBuyPrice, form.currency)}</div>
                 </div>
               </div>
             </div>
           ) : (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="rounded-2xl bg-bg-secondary p-4 dark:bg-bg-elevated sm:p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">Purchase History</h3>
+              <h3 className="text-[15px] font-semibold text-text-primary">Purchase history</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -274,9 +282,9 @@ export default function HoldingModal({
                   }]);
                   setExpandedPurchaseIndex((form.purchases || []).length);
                 }}
-                className="text-xs font-medium text-emerald-600 hover:text-emerald-700"
+                className="app-press text-[15px] font-medium text-accent"
               >
-                + Add Purchase
+                Add purchase
               </button>
             </div>
 
@@ -287,7 +295,7 @@ export default function HoldingModal({
                 const invested = quantity * price;
 
                 return (
-                  <div key={index} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                  <div key={index} className="rounded-2xl bg-bg-card p-3">
                     <button
                       type="button"
                       onClick={() => setExpandedPurchaseIndex((current) => (current === index ? null : index))}
@@ -295,20 +303,20 @@ export default function HoldingModal({
                       aria-expanded={expandedPurchaseIndex === index}
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-text-secondary">
                           Purchase {index + 1}
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-900">{purchase.date || "No date"}</div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-sm font-medium text-text-primary">{purchase.date || "No date"}</div>
+                        <div className="mt-1 text-xs text-text-secondary">
                           Qty {quantity < 1 ? quantity.toFixed(7) : quantity.toLocaleString()} • {formatMoney(price, form.currency)}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="text-right">
-                          <div className="text-xs uppercase tracking-[0.12em] text-slate-500">Invested</div>
-                          <div className="mt-1 text-sm font-semibold text-slate-900">{formatMoney(invested, form.currency)}</div>
+                          <div className="text-xs uppercase tracking-[0.12em] text-text-secondary">Invested</div>
+                          <div className="mt-1 text-sm font-semibold text-text-primary">{formatMoney(invested, form.currency)}</div>
                         </div>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border-default bg-bg-card text-text-secondary">
                           <svg className={`h-4 w-4 transition-transform ${expandedPurchaseIndex === index ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                           </svg>
@@ -317,7 +325,7 @@ export default function HoldingModal({
                     </button>
 
                     {expandedPurchaseIndex === index ? (
-                      <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4">
+                      <div className="mt-4 grid gap-3 border-t border-border-default pt-4">
                         <div className="flex items-center justify-end">
                           <button
                             type="button"
@@ -331,7 +339,7 @@ export default function HoldingModal({
                                 return current;
                               });
                             }}
-                            className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 hover:text-red-500"
+                            className="inline-flex h-8 items-center justify-center rounded-full border border-border-default bg-bg-card px-3 text-xs font-medium text-text-secondary hover:text-accent-loss"
                             title="Remove purchase"
                             aria-label={`Remove purchase ${index + 1}`}
                           >
@@ -339,11 +347,11 @@ export default function HoldingModal({
                           </button>
                         </div>
 
-                        <label className="text-sm">
-                          <span className="mb-1 block text-slate-600">Date</span>
+                        <label className="block">
+                          <span className="e-label">Date</span>
                           <input
                             type="date"
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            className="e-field"
                             value={purchase.date}
                             onChange={(e) => {
                               const newPurchases = [...(form.purchases || [])];
@@ -355,12 +363,12 @@ export default function HoldingModal({
                         </label>
 
                         <div className="grid grid-cols-2 gap-3">
-                          <label className="text-sm">
-                            <span className="mb-1 block text-slate-600">Qty</span>
+                          <label className="block">
+                            <span className="e-label">Qty</span>
                             <input
                               type="number"
                               step="any"
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                              className="e-field"
                               placeholder="Qty"
                               value={purchase.quantity || ""}
                               onChange={(e) => {
@@ -372,12 +380,12 @@ export default function HoldingModal({
                             />
                           </label>
 
-                          <label className="text-sm">
-                            <span className="mb-1 block text-slate-600">Price</span>
+                          <label className="block">
+                            <span className="e-label">Price</span>
                             <input
                               type="number"
                               step="any"
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                              className="e-field"
                               placeholder="Price"
                               value={purchase.price || ""}
                               onChange={(e) => {
@@ -391,12 +399,12 @@ export default function HoldingModal({
                         </div>
 
                         {form.currency === "INR" ? (
-                          <label className="text-sm">
-                            <span className="mb-1 block text-slate-600">FX Rate</span>
+                          <label className="block">
+                            <span className="e-label">FX Rate</span>
                             <input
                               type="number"
                               step="any"
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                              className="e-field"
                               placeholder="FX Rate"
                               value={purchase.fxRate || ""}
                               onChange={(e) => {
@@ -415,30 +423,30 @@ export default function HoldingModal({
               })}
 
               {(!form.purchases || form.purchases.length === 0) && (
-                <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
-                  No purchases recorded. Tap `+ Add Purchase` to start tracking.
+                <p className="rounded-xl border border-dashed border-border-default px-4 py-6 text-center text-xs text-text-secondary">
+                  No purchases recorded. Tap `Add purchase` to start tracking.
                 </p>
               )}
             </div>
 
             <div className="hidden overflow-x-auto sm:block">
-              <table className="min-w-full border-collapse border border-slate-200 text-sm">
+              <table className="min-w-full border-collapse overflow-hidden rounded-xl bg-bg-card text-sm">
                 <thead>
-                  <tr className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                    <th className="border-b border-slate-200 px-3 py-2 text-left">Date</th>
-                    <th className="border-b border-slate-200 px-3 py-2 text-left">Qty</th>
-                    <th className="border-b border-slate-200 px-3 py-2 text-left">Price</th>
-                    {form.currency === "INR" && <th className="border-b border-slate-200 px-3 py-2 text-left">FX Rate</th>}
-                    <th className="border-b border-slate-200 px-3 py-2" />
+                  <tr className="bg-bg-secondary text-xs uppercase tracking-wider text-text-secondary">
+                    <th className="border-b border-border-default px-3 py-2 text-left">Date</th>
+                    <th className="border-b border-border-default px-3 py-2 text-left">Qty</th>
+                    <th className="border-b border-border-default px-3 py-2 text-left">Price</th>
+                    {form.currency === "INR" && <th className="border-b border-border-default px-3 py-2 text-left">FX Rate</th>}
+                    <th className="border-b border-border-default px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border-subtle">
                   {(form.purchases || []).map((purchase, index) => (
-                    <tr key={index} className="bg-white">
-                      <td className="border-b border-slate-200 px-3 py-2">
+                    <tr key={index} className="bg-bg-card">
+                      <td className="border-b border-border-default px-3 py-2">
                         <input
                           type="date"
-                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                          className="e-field min-h-9 py-1.5"
                           value={purchase.date}
                           onChange={(e) => {
                             const newPurchases = [...(form.purchases || [])];
@@ -448,11 +456,11 @@ export default function HoldingModal({
                           required
                         />
                       </td>
-                      <td className="border-b border-slate-200 px-3 py-2">
+                      <td className="border-b border-border-default px-3 py-2">
                         <input
                           type="number"
                           step="any"
-                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                          className="e-field min-h-9 py-1.5"
                           placeholder="Qty"
                           value={purchase.quantity || ""}
                           onChange={(e) => {
@@ -463,11 +471,11 @@ export default function HoldingModal({
                           required
                         />
                       </td>
-                      <td className="border-b border-slate-200 px-3 py-2">
+                      <td className="border-b border-border-default px-3 py-2">
                         <input
                           type="number"
                           step="any"
-                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                          className="e-field min-h-9 py-1.5"
                           placeholder="Price"
                           value={purchase.price || ""}
                           onChange={(e) => {
@@ -479,11 +487,11 @@ export default function HoldingModal({
                         />
                       </td>
                       {form.currency === "INR" && (
-                        <td className="border-b border-slate-200 px-3 py-2">
+                        <td className="border-b border-border-default px-3 py-2">
                           <input
                             type="number"
                             step="any"
-                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                            className="e-field min-h-9 py-1.5"
                             placeholder="FX Rate"
                             value={purchase.fxRate || ""}
                             onChange={(e) => {
@@ -495,7 +503,7 @@ export default function HoldingModal({
                           />
                         </td>
                       )}
-                      <td className="border-b border-slate-200 px-3 py-2 text-right">
+                      <td className="border-b border-border-default px-3 py-2 text-right">
                         <button
                           type="button"
                           onClick={() => {
@@ -503,7 +511,7 @@ export default function HoldingModal({
                             newPurchases.splice(index, 1);
                             updatePurchases(newPurchases);
                           }}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-red-500"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-muted hover:bg-bg-elevated hover:text-accent-loss"
                           title="Remove purchase"
                         >
                           ✕
@@ -514,31 +522,26 @@ export default function HoldingModal({
                 </tbody>
               </table>
               {(!form.purchases || form.purchases.length === 0) && (
-                <p className="mt-3 text-xs text-slate-500 text-center">No purchases recorded. Click &apos;+ Add Purchase&apos; to start tracking.</p>
+                <p className="mt-3 text-xs text-text-secondary text-center">No purchases recorded. Click &apos;Add purchase&apos; to start tracking.</p>
               )}
             </div>
             
-            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm">
-              <div className="rounded-lg bg-slate-50 px-3 py-2 text-center ring-1 ring-slate-200">
-                <div className="text-xs text-slate-500">Total Qty</div>
-                <div className="font-semibold text-slate-900">{form.quantity < 1 ? form.quantity.toFixed(7) : form.quantity.toLocaleString()}</div>
+            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border-subtle pt-4 text-sm">
+              <div className="rounded-xl bg-bg-card px-3 py-2 text-center">
+                <div className="text-xs text-text-secondary">Total quantity</div>
+                <div className="font-semibold text-text-primary">{form.quantity < 1 ? form.quantity.toFixed(7) : form.quantity.toLocaleString()}</div>
               </div>
-              <div className="rounded-lg bg-slate-50 px-3 py-2 text-center ring-1 ring-slate-200">
-                <div className="text-xs text-slate-500">Avg Price</div>
-                <div className="font-semibold text-slate-900">{formatMoney(form.avgBuyPrice, form.currency)}</div>
+              <div className="rounded-xl bg-bg-card px-3 py-2 text-center">
+                <div className="text-xs text-text-secondary">Average price</div>
+                <div className="font-semibold text-text-primary">{formatMoney(form.avgBuyPrice, form.currency)}</div>
               </div>
             </div>
           </div>
           )}
 
-          <div className="flex items-center justify-end gap-3">
-            <button type="button" onClick={() => { tap(); onClose(); }} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">
-              Cancel
-            </button>
-            <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-              {holding ? "Update Holding" : "Add Holding"}
-            </button>
-          </div>
+          <button type="submit" className="e-button e-button-primary w-full sm:hidden">
+            {holding ? "Save holding" : "Add holding"}
+          </button>
         </form>
       </div>
     </div>
@@ -548,8 +551,8 @@ export default function HoldingModal({
 function PreviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="font-medium text-slate-900">{value}</span>
+      <span className="text-text-secondary">{label}</span>
+      <span className="font-medium text-text-primary">{value}</span>
     </div>
   );
 }
@@ -568,9 +571,9 @@ function FormInput({
   required?: boolean;
 }) {
   return (
-    <label className="text-sm">
-      <span className="mb-1 block text-slate-600">{label}</span>
-      <input className="w-full rounded-xl border border-slate-200 px-3 py-2" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} required={required} />
+    <label className="block">
+      <span className="e-label">{label}</span>
+      <input className="e-field" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} required={required} />
     </label>
   );
 }
@@ -589,10 +592,10 @@ function FormSelect({
   disabled?: boolean;
 }) {
   return (
-    <label className="text-sm">
-      <span className="mb-1 block text-slate-600">{label}</span>
+    <label className="block">
+      <span className="e-label">{label}</span>
       <select
-        className="w-full rounded-xl border border-slate-200 px-3 py-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+        className="e-field disabled:cursor-not-allowed"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
@@ -617,9 +620,9 @@ function FormNumber({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="text-sm">
-      <span className="mb-1 block text-slate-600">{label}</span>
-      <input type="number" step="any" className="w-full rounded-xl border border-slate-200 px-3 py-2" value={value || ""} onChange={(event) => onChange(toNumber(event.target.value))} placeholder="0" />
+    <label className="block">
+      <span className="e-label">{label}</span>
+      <input type="number" step="any" inputMode="decimal" className="e-field" value={value || ""} onChange={(event) => onChange(toNumber(event.target.value))} placeholder="0" />
     </label>
   );
 }

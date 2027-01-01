@@ -1,88 +1,82 @@
-# Portflow Interface System
+# Portflow Interface System — Direction E, "Glass Atelier"
 
 ## Direction and feel
 
-Portflow is a personal capital ledger: private-wealth discipline with the clarity of a modern market terminal. It should feel calm, precise, trustworthy, and compact without looking like a generic SaaS dashboard.
+Portflow is a personal portfolio tracker used mostly as an installed iPhone app, and also on a laptop. It should feel like a native iOS app: instant to open, calm, precise and warm. Financial meaning leads; decoration stays quiet. There is no hero chart: the portfolio value and the holdings lead.
 
-The primary user is a personal investor checking portfolio value, capital contributed, market movement, allocation, and recent activity. Financial meaning leads; decoration stays quiet.
+Direction E merges two earlier explorations: the iOS structure and restrained glass of "Glass", and the warm paper, charcoal and per-asset-class colour of "Atelier". The design board is the reference for layouts.
 
-Domain concepts that shape the interface: capital allocation, cost basis, portfolio weight, realized and unrealized return, cash flow, diversification, benchmark-relative performance, drawdown, market exposure, and audit trail.
+## Colour world
 
-## Color world
+Tokens live in `src/app/globals.css` (`@theme` for light, `html.dark` for dark).
 
-- Ledger paper: `#f3f1ec` canvas and `#fbfaf7` working surfaces.
-- Market ink: `#14202d` primary light-mode text and chrome.
-- Exchange blue: `#2f6597` is the sole interactive accent.
-- Gain jade: `#237654` light / `#5bc08c` dark, reserved for positive financial meaning.
-- Loss brick: `#b34b4b` light / `#e27777` dark, reserved for negative financial meaning.
-- Midnight ledger: `#071019` canvas and `#0c1824` surfaces in dark mode.
-- Bullion amber is reserved for warnings or investment data, never general decoration.
+| Role | Light | Dark |
+|---|---|---|
+| Page | `#f4f1ec` paper | `#12100e` warm charcoal |
+| Card | `#ffffff` | `#1e1b18` |
+| Elevated / pressed | `#ebe6df` | `#26221e` |
+| Text | `#1a1714` | `#f5efe6` |
+| Secondary text | `#4f473f` | `#a39a8f` |
+| Accent (text, active tab) | `#5b4bd6` | `#c9b8ff` |
+| Filled button (white label) | `#5b4bd6` | `#6f5fe6` |
+| Gain | `#1e7a35` | `#6ee7a0` |
+| Loss | `#b3261e` | `#ff8f8f` |
 
-Use a 60/30/10 distribution: neutral canvas and surfaces dominate, secondary ink structures the view, and exchange blue is scarce. Green and red are semantic, not branding.
+One colour per asset class, used for dots, allocation and treemap tiles only: ETF `#8b9cff`, Stocks `#ff8a65`, Crypto `#ffc857`, Funds `#5fd3b5`, Cash `#b9ae9f`.
 
-## Signature
+Green and red are semantic, never branding. The accent is scarce.
 
-The **Portflow Line** is a thin capital-flow rail showing the relationship between capital contributed and market value. Use it in portfolio summary, history, and meaningful empty states. It should always include a small terminal marker and contextual labels; it is not a decorative progress bar.
+## Glass: only where content scrolls underneath
+
+- Phone tab bar: docked full width, page colour at about 80% with `blur(20px) saturate(140%)`, a hairline top border, no shadow.
+- Top bar: solid at rest; the same light glass fades in only once the page scrolls under it.
+- Everything else is solid: cards, header buttons, sheets, the desktop rail.
+
+## Structure
+
+- **Phone and tablet (< 1024px):** a sticky top bar (compact centred title once scrolled, currency, refresh, avatar), an iOS large title that collapses as you scroll, and a docked tab bar with Overview, Holdings, Activity and Earnings.
+- **Desktop (≥ 1024px):** a solid icon rail on the left (the four tabs plus History and Sectors, Settings at the foot) and a top bar with the page title, status, currency, refresh, privacy, theme and avatar.
+- History and Sectors live in the avatar menu on phones. Settings is in the avatar menu everywhere.
+- No swipe between tabs: iOS tab apps don't do it and it clashes with row swipe actions.
+- Respect safe areas: `env(safe-area-inset-*)` on the top bar, tab bar and side padding.
+
+## Typography
+
+- System font stack (SF Pro on Apple devices): no web fonts to download.
+- Large title 34/41 bold; compact title 17 semibold; tab labels 10 medium.
+- Financial values use tabular numbers. `font-mono` is the system monospace.
+- Phones use a 14px root size so dense tables fit; inputs stay at 16px so iOS never zooms on focus.
 
 ## Depth and geometry
 
-- Depth strategy: borders-only for primary structure; shadows only for temporary overlays such as menus and sheets.
-- Borders: low-opacity ink in light mode and low-opacity pale blue-gray in dark mode.
-- Spacing base: 4px.
-- Micro gaps: 4–8px; component padding: 12–20px; section spacing: 16–24px; major separation: 32px+.
-- Radius scale: 6px controls, 8px buttons and compact groups, 12px cards, 16px modals, 32px mobile bottom sheets.
-- Avoid large pill controls except true tags or statuses.
-- Inputs are inset: use the control/input surface, slightly darker than surrounding cards.
-
-## Hierarchy
-
-- One focal point per view. On Overview, portfolio value leads. On Holdings, the ledger leads. On Activity, the transaction record leads. On History, contribution-adjusted performance leads.
-- Type scale uses a calm minor-third rhythm: 11px kicker, 13–14px supporting text, 16–18px section title, 24–28px page title, 32–36px primary financial value.
-- Weight and tone carry more hierarchy than size.
-- Use four text levels: primary, secondary, tertiary/metadata, and muted/disabled.
-- Financial values use IBM Plex Mono with tabular numbers and slashed zero.
-- Interface and display typography use IBM Plex Sans Variable.
-- Section kickers use `ledger-kicker`: 11px, 600 weight, uppercase, 0.13em tracking.
-
-## Navigation
-
-- Keep the horizontal portfolio rail; do not introduce a generic dashboard sidebar.
-- Brand lockup includes the small Portflow Line mark and “Personal capital ledger” descriptor on desktop.
-- Primary areas are Overview, Holdings, Activity, and History.
-- Active navigation uses an exchange-blue underline; inactive labels remain quiet.
-- Currency, refresh, privacy, theme, and profile controls stay in the compact header command area.
-
-## Reusable patterns
-
-- Primary card: ledger surface, 1px quiet border, 12px radius, no persistent shadow.
-- Primary button: 44px minimum hit area, 8px radius, exchange-blue fill, white label, 13–14px/600; active scale `0.97–0.99`.
-- Secondary button: ledger surface, quiet border, 8px radius, secondary ink; no pill shape.
-- Segmented control: inset surface, 6–8px radius, 2px internal padding; selected segment returns to card surface with a subtle ring.
-- Portfolio summary: primary value in mono, Portflow Line underneath, supporting performance in separate quieter columns.
-- Chart card: visible domain kicker and title, controls grouped near title, range selector aligned opposite, no decorative chart color.
-- Holdings ledger: compact filters, uppercase 11px table headers, left-aligned identity, right/center-aligned tabular values, semantic gain/loss only.
-- Empty state: preserve the future component footprint but reduce blank space; show the Portflow Line, explain what data is missing, and offer one direct next action.
-- Overlay: one level above its parent, 12px radius, quiet border, restrained shadow, origin-aware motion.
+- Borders-only structure; shadows only for temporary overlays (menus, sheets).
+- Spacing base 4px. Radius: 24px cards (`.e-card`; older `.dashboard-card` cards share it), 12px treemap tiles and inputs, 16px menus, 28px sheets, full round for pills, logos and avatar.
 
 ## Motion and states
 
-- Button press: 100–160ms scale feedback.
-- Popovers and sheets: 150–250ms, transform and opacity only, custom ease-out.
-- Never use `transition: all` or animate layout dimensions.
-- Every control needs hover, active, focus-visible, and disabled treatment.
-- Data surfaces need loading, empty, error, and partial-data states.
+- Page changes use a short fade (`<ViewTransition>`, 120ms out, 180ms in); the top bar, tab bar and rail stay still.
+- Pressed state is a quick dim (`.app-press`), not a vibration: iOS ignores the Vibration API.
+- Popovers and sheets: 150–250ms, transform and opacity only.
 - Respect `prefers-reduced-motion` globally.
+
+## Screens
+
+- **Overview:** net worth card (NumberFlow total, today pill, sparkline that opens History, total return with its breakdown), allocation treemap by class (d3-hierarchy squarify, class colours from `src/lib/asset-visuals.ts`), today's movers, then the performance and allocation charts. Desktop is a 12-column bento.
+- **Holdings (phone):** search, Group by Class / Platform / Region, grouped rows with logos. Swipe a row left for Edit and Delete (plain pointer events, no animation library). A tap opens the holding sheet (Base UI Drawer) with a price chart and the return breakdown; the page behind shrinks back.
+- **Holdings (tablet and desktop):** the sortable table, with logos.
+- **Logos:** `/api/logo` fetches them server-side (Parqet for US stocks and ETFs, CoinGecko for listed coins) so the logo services never see the device. Other markets show initials on the class colour, because short symbols there would match the wrong company.
+
+## Speed
+
+- The dashboard draws this device's saved copy at once and syncs with Supabase in the background; an "Updating…" marker shows while it does.
+- The service worker (Serwist) precaches the app shell, falls back to the last page after 3 s without network, and never caches `/api`, `/auth` or `/login`.
+- Sign-out clears the saved portfolio and the cached pages from the device; the precache of app files stays.
+- Recharts, the holding sheet and ExcelJS load after the page paints (`next/dynamic`).
+- The React Compiler is on (`reactCompiler: true`).
+- `npm run check:bundle` (after a build) fails if a page's up-front JS goes over budget: 245 KiB gzip for login, 300 KiB for dashboard pages, 140 KiB for any single up-front chunk.
 
 ## Guardrails
 
-- No colorful KPI tile grids.
-- No decorative gradients.
-- No mixed shadow-and-border depth systems.
+- No hero charts, colourful KPI tile grids or decorative gradients.
 - No arbitrary gray or slate literals when a semantic token exists.
-- No large blank chart when the portfolio has only zero-value snapshots.
-- No generic sidebar, oversized pill buttons, or same-radius-everywhere styling.
 - Preserve dense comparison views; do not turn investment tables into marketing cards.
-
-## Approved implementation reference
-
-The approved direction is implemented on branch `codex/portflow-investment-ui`, beginning with commit `6224d1f` (`Redesign portfolio UI as a capital ledger`). Future work should extend its token names, Portflow Line signature, density, and responsive behavior rather than introducing a parallel visual language.

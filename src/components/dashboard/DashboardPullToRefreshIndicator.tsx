@@ -15,13 +15,13 @@ export default function DashboardPullToRefreshIndicator({
 }: DashboardPullToRefreshIndicatorProps) {
   return (
     <div
-      className="pointer-events-none fixed left-1/2 top-[5.25rem] z-30 flex justify-center transition-all duration-150 sm:top-[6.25rem]"
+      className="pointer-events-none fixed left-1/2 top-[calc(var(--topbar-height)+env(safe-area-inset-top)+8px)] z-30 flex justify-center transition-all duration-150"
       style={{
         transform: `translate3d(-50%, ${pullDistance ? Math.min(pullDistance - 24, 36) : isPullRefreshing ? 36 : -28}px, 0)`,
         opacity: isPullRefreshing || pullDistance > 0 ? 1 : 0,
       }}
     >
-      <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">
+      <div className="inline-flex items-center gap-2 rounded-full border border-border-default bg-bg-card px-3 py-2 text-xs font-medium text-text-secondary shadow-sm">
         <svg
           className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
           fill="none"

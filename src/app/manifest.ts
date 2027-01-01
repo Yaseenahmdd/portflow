@@ -1,32 +1,22 @@
 import type { MetadataRoute } from "next";
+import { THEME_COLORS } from "@/lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Portflow",
     short_name: "Portflow",
-    description: "Track portfolio performance across markets with a mobile-friendly investment dashboard.",
+    description: "Your portfolio across markets.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
-    background_color: "#f3f1ec",
-    theme_color: "#14202d",
+    background_color: THEME_COLORS.light,
+    theme_color: THEME_COLORS.light,
     orientation: "portrait",
     icons: [
-      {
-        src: "/icon?size=192",
-        sizes: "192x192",
-        type: "image/png",
-      },
-      {
-        src: "/icon?size=512",
-        sizes: "512x512",
-        type: "image/png",
-      },
-      {
-        src: "/apple-icon",
-        sizes: "180x180",
-        type: "image/png",
-      },
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      // The mark keeps to the central safe zone, so Android can crop it to any shape.
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { use } from "react";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import HoldingActions from "@/components/dashboard/HoldingActions";
@@ -18,16 +17,13 @@ export default function HoldingPage({ params }: { params: Promise<{ id: string }
   const holding = computedHoldings.find((item) => item.id === id);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <Link href="/dashboard/holdings" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-text-secondary hover:text-text-primary">
-          <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m12 5-5 5 5 5" />
-          </svg>
-          Holdings
-        </Link>
-        {holding ? <HoldingActions key={holding.id} holding={holding} /> : null}
-      </div>
+    <div className="space-y-3 lg:space-y-4">
+      {/* The top bar already has the back link. */}
+      {holding ? (
+        <div className="flex justify-end">
+          <HoldingActions key={holding.id} holding={holding} />
+        </div>
+      ) : null}
       {holding ? (
         <HoldingDetailContent
           key={holding.id}
@@ -38,7 +34,7 @@ export default function HoldingPage({ params }: { params: Promise<{ id: string }
           isAmountsVisible={isAmountsVisible}
         />
       ) : (
-        <p className="rounded-xl border border-border-default bg-bg-card p-6 text-sm text-text-secondary">This holding no longer exists.</p>
+        <p className="e-card p-6 text-sm text-text-secondary">This holding no longer exists.</p>
       )}
     </div>
   );

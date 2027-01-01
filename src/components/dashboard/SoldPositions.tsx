@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 import type { ComputedHolding } from "@/lib/constants";
-import { tap } from "@/lib/haptics";
 import { getHoldingReturn, getHoldingTransactions } from "@/lib/holding-performance";
 import { getTransactionPerformance } from "@/lib/transaction-performance";
 import type { PortfolioTransaction } from "@/lib/transactions";
@@ -87,7 +86,7 @@ export default function SoldPositions({
     `${valueAed > 0 ? "+" : valueAed < 0 ? "−" : ""}${money(Math.abs(valueAed))}`;
 
   return (
-    <section className="dashboard-card overflow-hidden rounded-xl border border-border-default bg-bg-card">
+    <section className="dashboard-card overflow-hidden e-card">
       <div className="flex items-end justify-between gap-3 border-b border-border-default p-4">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <div>
@@ -123,7 +122,7 @@ export default function SoldPositions({
               <button
                 key={holding.id}
                 type="button"
-                onClick={() => { tap(); onView(holding); }}
+                onClick={() => { onView(holding); }}
                 className="flex w-full items-center justify-between gap-4 border-t border-border-default/60 px-4 py-3 text-left transition-colors first:border-t-0 active:bg-bg-elevated"
               >
                 <span className="min-w-0">

@@ -150,15 +150,18 @@ export function ResultChips({ result }: { result: EarningsResult | null }) {
       <span className={`font-mono font-semibold ${tone}`}>{value}</span>
     </span>
   );
+  // Chips with no figure are left out rather than shown as "—".
+  const eps = formatSignedPercent(result.surprisePercent);
+  const revenue = formatSignedPercent(result.revenueSurprisePercent);
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-      {chip("EPS", formatSignedPercent(result.surprisePercent), surpriseToneClass(result.surprisePercent))}
-      {chip("Rev", formatSignedPercent(result.revenueSurprisePercent), surpriseToneClass(result.revenueSurprisePercent))}
-      {chip(
+      {eps !== "—" ? chip("EPS", eps, surpriseToneClass(result.surprisePercent)) : null}
+      {revenue !== "—" ? chip("Rev", revenue, surpriseToneClass(result.revenueSurprisePercent)) : null}
+      {guidance?.label ? chip(
         "Guide",
-        guidance?.label ?? "—",
-        guidance?.tone === "positive" ? "text-accent-gain" : guidance?.tone === "negative" ? "text-accent-loss" : "text-text-muted"
-      )}
+        guidance.label,
+        guidance.tone === "positive" ? "text-accent-gain" : guidance.tone === "negative" ? "text-accent-loss" : "text-text-muted"
+      ) : null}
     </span>
   );
 }

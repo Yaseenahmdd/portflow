@@ -6,10 +6,14 @@ import DashboardPullToRefreshIndicator from "@/components/dashboard/DashboardPul
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { getHoldingsDayChange, getOvernightTotalReturnChange } from "@/lib/portfolio-analytics";
 import { timeAgo } from "@/lib/utils";
+import { rebuildMarketHistory } from "@/lib/dashboard/rebuild-history";
 
 export default function DashboardPage() {
   const {
     mounted,
+    userId,
+    holdings,
+    transactions,
     inrToAedRate,
     fxUpdatedAt,
     isAmountsVisible,
@@ -103,6 +107,9 @@ export default function DashboardPage() {
           snapshots={snapshots}
           refreshError={refreshError}
           refreshFailures={refreshFailures}
+          latestRefreshAt={latestRefreshAt}
+          isRefreshing={isRefreshing}
+          onBuildHistory={() => rebuildMarketHistory({ userId, holdings, transactions, inrToAedRate })}
         />
       </div>
     </div>

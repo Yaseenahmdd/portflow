@@ -8,7 +8,7 @@ import { getDubaiDateKey } from "@/lib/portfolio-analytics";
 import { createClient } from "@/lib/supabase/client";
 
 type DashboardStateValue = ReturnType<typeof useDashboardState> & {
-  fundingHistory?: FundingHistory;
+  fundingHistory: Promise<FundingHistory | undefined>;
   performanceStart: string | null;
   savePerformanceStart: (date: string | null) => Promise<void>;
 };
@@ -34,7 +34,8 @@ export function DashboardStateProvider({
   children: ReactNode;
   initialUserId: string;
   initialPerformanceStart?: string | null;
-  fundingHistory?: FundingHistory;
+  /** Streamed from the server; read it with use() inside a Suspense boundary. */
+  fundingHistory: Promise<FundingHistory | undefined>;
 }) {
   const dashboardState = useDashboardState(initialUserId);
   const [accountStart, setAccountStart] = useState(initialPerformanceStart);

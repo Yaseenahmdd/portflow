@@ -1,4 +1,4 @@
-import { DEFAULT_HOLDINGS, type Holding } from "@/lib/constants";
+import type { Holding } from "@/lib/constants";
 import { normalizeHoldings } from "@/lib/holdings-normalize";
 import { fetchRemoteHoldings, upsertRemoteHoldings, deleteRemoteHolding } from "@/lib/holdings-store";
 import { fetchRemoteInrToAedRate } from "@/lib/market-rates";
@@ -46,51 +46,71 @@ function parseStoredTimestamp(raw: string | null) {
   return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : DEFAULT_FX_UPDATED_AT;
 }
 
-export async function loadDashboardPersistenceState(userId: string) {
+export interface LocalDashboardState {
+  holdings: Holding[] | null;
+  inrToAedRate: number;
+  fxUpdatedAt: string | null;
+}
+
+/**
+ * Read the last saved dashboard state from this device, synchronously, so the
+ * dashboard can draw the cached numbers before any network request returns.
+ */
+export function readLocalDashboardState(userId: string): LocalDashboardState {
+  return {
+    holdings: parseStoredHoldings(localStorage.getItem(getHoldingsStorageKey(userId))),
+    inrToAedRate: parseStoredRate(localStorage.getItem(getRateStorageKey(userId))),
+    fxUpdatedAt: parseStoredTimestamp(localStorage.getItem(getFxUpdatedAtStorageKey(userId))),
+  };
+}
+
+export interface RemoteDashboardState {
+  /** Holdings from the database, or null when this device's copy should stay. */
+  holdings: Holding[] | null;
+  rate: { rate: number; fetchedAt: string | null } | null;
+}
+
+/**
+ * Fetch the FX rate and holdings from Supabase at the same time. When the
+ * database has no holdings yet, this device's copy is uploaded and kept.
+ */
+export async function syncDashboardStateFromRemote(
+  userId: string,
+  localHoldings: Holding[] | null
+): Promise<RemoteDashboardState> {
   const supabase = createClient();
-  const storedHoldings = parseStoredHoldings(localStorage.getItem(getHoldingsStorageKey(userId)));
-  const storedInrToAedRate = parseStoredRate(localStorage.getItem(getRateStorageKey(userId)));
-  const storedFxUpdatedAt = parseStoredTimestamp(localStorage.getItem(getFxUpdatedAtStorageKey(userId)));
+  const [rateResult, holdingsResult] = await Promise.allSettled([
+    fetchRemoteInrToAedRate(supabase),
+    fetchRemoteHoldings(supabase, userId),
+  ]);
 
-  const remoteRate = await fetchRemoteInrToAedRate(supabase).catch(() => null);
-  const inrToAedRate = remoteRate?.rate ?? storedInrToAedRate;
-  const fxUpdatedAt = remoteRate?.fetchedAt ?? storedFxUpdatedAt;
-
-  if (remoteRate) {
-    persistDashboardRate(userId, remoteRate.rate);
-    persistFxUpdatedAt(userId, remoteRate.fetchedAt);
+  const rate = rateResult.status === "fulfilled" ? rateResult.value ?? null : null;
+  if (rate) {
+    persistDashboardRate(userId, rate.rate);
+    persistFxUpdatedAt(userId, rate.fetchedAt);
   }
 
-  try {
-    const remoteHoldings = await fetchRemoteHoldings(supabase, userId);
-
-    if (remoteHoldings && remoteHoldings.length > 0) {
-      const { normalized, changed } = normalizeHoldings(remoteHoldings);
-      persistLocalHoldings(userId, normalized);
-
-      if (changed) {
-        await upsertRemoteHoldings(supabase, userId, normalized);
-      }
-
-      return { userId, holdings: normalized, inrToAedRate, fxUpdatedAt };
-    }
-
-    if (storedHoldings) {
-      persistLocalHoldings(userId, storedHoldings);
-      await upsertRemoteHoldings(supabase, userId, storedHoldings);
-      return { userId, holdings: storedHoldings, inrToAedRate, fxUpdatedAt };
-    }
-  } catch {
-    if (storedHoldings) {
-      return { userId, holdings: storedHoldings, inrToAedRate, fxUpdatedAt };
-    }
+  if (holdingsResult.status === "rejected") {
+    return { holdings: null, rate };
   }
 
-  if (storedHoldings) {
-    return { userId, holdings: storedHoldings, inrToAedRate, fxUpdatedAt };
+  const remoteHoldings = holdingsResult.value;
+  if (remoteHoldings && remoteHoldings.length > 0) {
+    const { normalized, changed } = normalizeHoldings(remoteHoldings);
+    persistLocalHoldings(userId, normalized);
+
+    if (changed) {
+      await upsertRemoteHoldings(supabase, userId, normalized).catch(() => undefined);
+    }
+
+    return { holdings: normalized, rate };
   }
 
-  return { userId, holdings: DEFAULT_HOLDINGS, inrToAedRate, fxUpdatedAt };
+  if (remoteHoldings && localHoldings) {
+    await upsertRemoteHoldings(supabase, userId, localHoldings).catch(() => undefined);
+  }
+
+  return { holdings: null, rate };
 }
 
 export function persistLocalHoldings(userId: string, holdings: Holding[]) {

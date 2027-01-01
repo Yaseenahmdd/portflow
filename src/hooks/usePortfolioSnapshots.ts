@@ -18,7 +18,10 @@ interface SummarySnapshotInput {
 }
 
 interface UsePortfolioSnapshotsOptions {
+  /** Holdings are loaded: saved history can be read and shown. */
   mounted: boolean;
+  /** Holdings agree with Activity, so today's value is safe to save. */
+  canRecord: boolean;
   userId: string;
   holdingsCount: number;
   summary: SummarySnapshotInput;
@@ -31,6 +34,7 @@ function getTodaySnapshotDate() {
 
 export function usePortfolioSnapshots({
   mounted,
+  canRecord,
   userId,
   holdingsCount,
   summary,
@@ -85,8 +89,10 @@ export function usePortfolioSnapshots({
     return () => window.removeEventListener("portflow:snapshots-rebuilt", handleSnapshotsRebuilt);
   }, [mounted]);
 
+  // Reading history above must not wait on this: while Activity has entries
+  // to review, holdings may never settle, and the charts would stay empty.
   useEffect(() => {
-    if (!mounted) {
+    if (!canRecord) {
       return;
     }
     persistLocalPortfolioSnapshots(userId, snapshots);
@@ -100,7 +106,7 @@ export function usePortfolioSnapshots({
         }
       }
     })();
-  }, [mounted, snapshot, snapshots, userId]);
+  }, [canRecord, snapshot, snapshots, userId]);
 
   return { snapshots };
 }

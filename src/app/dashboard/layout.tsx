@@ -5,11 +5,13 @@ import DashboardShell from "@/components/DashboardShell";
 import { DisplayCurrencyProvider } from "@/components/dashboard/DisplayCurrencyProvider";
 import { DashboardStateProvider } from "@/components/dashboard/DashboardStateProvider";
 import { z } from "zod";
+import type { FundingHistory } from "@/lib/monthly-investments";
 import { accountPerformanceStart, PERFORMANCE_KEY } from "@/lib/performance-history";
 import { getDubaiDateKey } from "@/lib/portfolio-analytics";
 
 // Keep private funding estimates server-side until the account has been verified.
-async function fundingHistoryFor(userId: string) {
+// Not awaited by the layout: the promise streams to the one card that needs it.
+async function fundingHistoryFor(userId: string): Promise<FundingHistory | undefined> {
   if (userId === "demo-user") return;
   try {
     let raw = process.env.PORTFLOW_FUNDING_HISTORY;
@@ -51,19 +53,17 @@ export default async function DashboardLayout({
 
   return (
     <DisplayCurrencyProvider>
-      <DashboardShell user={user}>
-        <DashboardStateProvider
-          key={user.id}
-          initialUserId={user.id}
-          fundingHistory={await fundingHistoryFor(user.id)}
-          initialPerformanceStart={accountPerformanceStart(
-            user.id, user.user_metadata?.[PERFORMANCE_KEY], getDubaiDateKey(new Date()),
-            process.env.PORTFLOW_PERFORMANCE_DEFAULT
-          )}
-        >
-          {children}
-        </DashboardStateProvider>
-      </DashboardShell>
+      <DashboardStateProvider
+        key={user.id}
+        initialUserId={user.id}
+        fundingHistory={fundingHistoryFor(user.id)}
+        initialPerformanceStart={accountPerformanceStart(
+          user.id, user.user_metadata?.[PERFORMANCE_KEY], getDubaiDateKey(new Date()),
+          process.env.PORTFLOW_PERFORMANCE_DEFAULT
+        )}
+      >
+        <DashboardShell user={user}>{children}</DashboardShell>
+      </DashboardStateProvider>
     </DisplayCurrencyProvider>
   );
 }

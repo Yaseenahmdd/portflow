@@ -5,6 +5,7 @@ import type { PortfolioTransaction } from "../src/lib/transactions.ts";
 import {
   buildHistoricalPortfolioSnapshots,
   getHistoricalPortfolioStartDate,
+  hasUndatedHolding,
 } from "../src/lib/historical-portfolio.ts";
 
 function holding(overrides: Partial<Holding>): Holding {
@@ -35,6 +36,19 @@ test("historical portfolio starts on the earliest purchase date", () => {
   ];
 
   assert.equal(getHistoricalPortfolioStartDate(holdings, "2026-02-10"), "2026-01-15");
+});
+
+test("undated holdings are detected unless purchases or Activity trades date them", () => {
+  const dated = holding({ purchases: [{ date: "2026-02-03", quantity: 1, price: 10 }] });
+  const undated = holding({ id: "holding-2", quantity: 5 });
+  const buy = {
+    id: "tx-1", type: "buy", holdingId: "holding-2", date: "2026-01-20",
+    quantity: 5, price: 10, amount: 50, currency: "AED",
+  } as unknown as PortfolioTransaction;
+
+  assert.equal(hasUndatedHolding([dated], "2026-02-10"), false);
+  assert.equal(hasUndatedHolding([dated, undated], "2026-02-10"), true);
+  assert.equal(hasUndatedHolding([dated, undated], "2026-02-10", [buy]), false);
 });
 
 test("historical snapshots step invested capital and carry the latest market close", () => {

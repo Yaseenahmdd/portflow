@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Holding } from "@/lib/constants";
+import { DEFAULT_HOLDINGS, type Holding } from "@/lib/constants";
 import {
   DEFAULT_FX_UPDATED_AT,
   DEFAULT_INR_TO_AED_RATE,
-  loadDashboardPersistenceState,
   persistDashboardRate,
   persistFxUpdatedAt,
   persistLocalHoldings,
+  readLocalDashboardState,
   syncDashboardHoldingsFromRemote,
+  syncDashboardStateFromRemote,
   upsertRemoteHoldingsState,
   deleteRemoteHoldingState,
 } from "@/lib/dashboard/persistence";
@@ -28,6 +29,7 @@ export function useDashboardHoldings(initialUserId: string) {
   const [inrToAedRate, setInrToAedRate] = useState(DEFAULT_INR_TO_AED_RATE);
   const [fxUpdatedAt, setFxUpdatedAt] = useState<string | null>(DEFAULT_FX_UPDATED_AT);
   const [mounted, setMounted] = useState(false);
+  const [syncing, setSyncing] = useState(true);
   const [userId, setUserId] = useState(initialUserId);
   const holdingsRef = useRef<Holding[]>([]);
   const lastLocalMutationAtRef = useRef(0);
@@ -71,26 +73,63 @@ export function useDashboardHoldings(initialUserId: string) {
   useEffect(() => {
     let active = true;
 
+    const applyHoldings = (next: Holding[]) => {
+      holdingsRef.current = next;
+      lastWrittenHoldingsRef.current = getHoldingsSignature(next);
+      setHoldings(next);
+    };
+
     void (async () => {
+      // Draw this device's copy straight away; the database copy follows.
+      const local = readLocalDashboardState(initialUserId);
+      setUserId(initialUserId);
+      setSyncing(true);
+      setInrToAedRate(local.inrToAedRate);
+      setFxUpdatedAt(local.fxUpdatedAt);
+      if (local.holdings) {
+        applyHoldings(local.holdings);
+        setMounted(true);
+      }
+
       try {
-        const state = await loadDashboardPersistenceState(initialUserId);
+        const remote = await syncDashboardStateFromRemote(initialUserId, local.holdings);
         if (!active) {
           return;
         }
 
-        holdingsRef.current = state.holdings;
-        lastWrittenHoldingsRef.current = getHoldingsSignature(state.holdings);
-        setUserId(state.userId);
-        setHoldings(state.holdings);
-        setInrToAedRate(state.inrToAedRate);
-        setFxUpdatedAt(state.fxUpdatedAt);
+        if (remote.rate) {
+          setInrToAedRate(remote.rate.rate);
+          setFxUpdatedAt(remote.rate.fetchedAt ?? local.fxUpdatedAt);
+        }
+
+        const remoteHoldings = remote.holdings;
+        if (!local.holdings) {
+          applyHoldings(remoteHoldings ?? DEFAULT_HOLDINGS);
+        } else if (
+          remoteHoldings &&
+          Date.now() - lastLocalMutationAtRef.current >= REMOTE_SYNC_LOCAL_WRITE_GUARD_MS
+        ) {
+          // Keep any newer prices this device already has, and skip the
+          // upload when the merged list is what the database holds.
+          lastWrittenHoldingsRef.current = getHoldingsSignature(remoteHoldings);
+          setHoldings((current) => {
+            const mergedHoldings = mergeRemoteHoldingsWithLocalPrices(remoteHoldings, current);
+            return getHoldingsSignature(mergedHoldings) === getHoldingsSignature(current)
+              ? current
+              : mergedHoldings;
+          });
+        }
       } catch (error) {
         if (!isRefreshTokenReuseError(error)) {
           console.error("Failed to load dashboard holdings:", error);
         }
+        if (active && !local.holdings) {
+          applyHoldings(DEFAULT_HOLDINGS);
+        }
       } finally {
         if (active) {
           setMounted(true);
+          setSyncing(false);
         }
       }
     })();
@@ -106,6 +145,13 @@ export function useDashboardHoldings(initialUserId: string) {
     }
 
     persistLocalHoldings(userId, holdings);
+
+    // The cached copy is on screen before the database copy arrives. Never
+    // upload until that first sync has finished, or an older copy from this
+    // device could overwrite changes made on another one.
+    if (syncing) {
+      return;
+    }
 
     const holdingsSignature = getHoldingsSignature(holdings);
     if (holdingsSignature === lastWrittenHoldingsRef.current) {
@@ -126,7 +172,7 @@ export function useDashboardHoldings(initialUserId: string) {
     }, REMOTE_WRITE_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timeoutId);
-  }, [holdings, mounted, userId]);
+  }, [holdings, mounted, syncing, userId]);
 
   useEffect(() => {
     if (mounted) {
@@ -203,6 +249,7 @@ export function useDashboardHoldings(initialUserId: string) {
 
   return {
     mounted,
+    syncing,
     userId,
     holdings,
     setHoldings,

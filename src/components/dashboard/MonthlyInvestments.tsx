@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { monthlyInvestments, summarizeInvestments } from "@/lib/monthly-investments";
+import { Suspense, use, useMemo, useState } from "react";
+import { monthlyInvestments, summarizeInvestments, type FundingHistory } from "@/lib/monthly-investments";
 import { getDubaiDateKey } from "@/lib/portfolio-analytics";
 import { useDashboardStateContext } from "./DashboardStateProvider";
 import { useDisplayCurrency } from "./DisplayCurrencyProvider";
@@ -12,7 +12,22 @@ const dates = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric"
 const label = (key: string) => dates.format(new Date(key + "-01T00:00:00Z"));
 
 export default function MonthlyInvestments() {
-  const { transactions, inrToAedRate, fundingHistory, isAmountsVisible } = useDashboardStateContext();
+  const { fundingHistory } = useDashboardStateContext();
+  // The private funding history streams in after the page; the card waits
+  // for it so its totals never change in front of you.
+  return (
+    <Suspense fallback={null}>
+      <MonthlyInvestmentsWithFunding fundingHistory={fundingHistory} />
+    </Suspense>
+  );
+}
+
+function MonthlyInvestmentsWithFunding({ fundingHistory }: { fundingHistory: Promise<FundingHistory | undefined> }) {
+  return <MonthlyInvestmentsCard fundingHistory={use(fundingHistory)} />;
+}
+
+function MonthlyInvestmentsCard({ fundingHistory }: { fundingHistory?: FundingHistory }) {
+  const { transactions, inrToAedRate, isAmountsVisible } = useDashboardStateContext();
   const { displayCurrency, convertAed } = useDisplayCurrency();
   const [range, setRange] = useState<typeof ranges[number]>("All");
   const today = getDubaiDateKey(new Date());
@@ -33,19 +48,18 @@ export default function MonthlyInvestments() {
   ];
 
   return (
-    <section aria-label="Monthly investments" className="dashboard-card min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm">
+    <section aria-label="Monthly investments" className="dashboard-card min-w-0 overflow-hidden e-card shadow-sm">
       <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div>
-            <h2 className="font-display text-base font-semibold tracking-tight text-text-primary">Monthly investments</h2>
+            <h2 className="text-[17px] font-semibold text-text-primary">Monthly investments</h2>
             <p className="mt-1 text-xs text-text-muted">
-              {label(months[0].key)} – {label(months[months.length - 1].key)} · {displayCurrency} · Estimated
+              {label(months[0].key)} – {label(months[months.length - 1].key)}
             </p>
           </div>
-          <div role="group" aria-label="Investment period" className="flex w-full gap-1 sm:w-auto">
+          <div role="group" aria-label="Investment period" className="e-range w-full sm:w-auto">
             {ranges.map(option => (
-              <button key={option} type="button" aria-pressed={option === range} onClick={() => setRange(option)}
-                className="min-h-10 flex-1 rounded-lg px-3 text-xs font-medium text-text-muted hover:text-text-primary aria-pressed:bg-accent-violet/10 aria-pressed:text-accent-violet">
+              <button key={option} type="button" aria-pressed={option === range} onClick={() => setRange(option)}>
                 {option}
               </button>
             ))}
@@ -61,7 +75,6 @@ export default function MonthlyInvestments() {
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-xs text-text-muted">{active} of {months.length} months active · Through {Number(today.slice(-2))} {label(today.slice(0, 7))}</p>
           </div>
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 text-xs">
             {platforms.map(([name, value]) => (
@@ -76,8 +89,13 @@ export default function MonthlyInvestments() {
           </div>
         </div>
       </div>
-      <details className="border-t border-border-default">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-text-primary hover:text-accent-violet sm:px-5">Monthly breakdown</summary>
+      <details className="group border-t border-border-default">
+        <summary className="app-press flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[15px] text-text-primary sm:px-5 [&::-webkit-details-marker]:hidden">
+          By month
+          <svg className="h-4 w-4 text-text-muted transition-transform duration-200 group-open:rotate-90" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m8 5 5 5-5 5" />
+          </svg>
+        </summary>
         <div className="max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Monthly contributions by platform">
           <table className="w-full whitespace-nowrap text-right text-xs tabular-nums">
             <thead className="sticky top-0 z-10 bg-bg-card text-text-muted">
