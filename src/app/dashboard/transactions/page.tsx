@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import AssetLogo from "@/components/AssetLogo";
+import SwipeRow from "@/components/SwipeRow";
 import TransactionModal from "@/components/TransactionModal";
+import type { LedgerHoldingIssue } from "@/lib/ledger-holdings";
 import CashAccountsCard from "@/components/dashboard/CashAccountsCard";
 import MonthlyInvestments from "@/components/dashboard/MonthlyInvestments";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { PLATFORM_OPTIONS } from "@/lib/constants";
-import { destructive as hapticDestructive, tap } from "@/lib/haptics";
 import { reconcileHoldingsFromLedger } from "@/lib/ledger-holdings";
 import {
   getTransactionAmount,
@@ -18,6 +20,14 @@ import {
 import { formatOrMask } from "@/lib/utils";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 
+/** One line on how to fix each kind of Activity entry that holds holdings back. */
+const ISSUE_FIXES: Record<LedgerHoldingIssue["kind"], string> = {
+  unlinked: "Open it and choose its holding",
+  "missing-holding": "Link it to another holding, or delete it",
+  currency: "Set its currency to match the holding",
+  oversold: "Add the earlier buy, or correct the quantity or date",
+};
+
 const FILTERS: Array<{ label: string; value: "all" | TransactionType }> = [
   { label: "All", value: "all" },
   { label: "Buys", value: "buy" },
@@ -25,14 +35,6 @@ const FILTERS: Array<{ label: string; value: "all" | TransactionType }> = [
   { label: "Income", value: "dividend" },
   { label: "Cash", value: "deposit" },
 ];
-
-function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 function transactionTitle(transaction: PortfolioTransaction) {
   if (transaction.type === "fx") {
@@ -114,7 +116,7 @@ export default function TransactionsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<PortfolioTransaction | null>(null);
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
-  const [mobileActionMenuId, setMobileActionMenuId] = useState<string | null>(null);
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [importPreviewOpen, setImportPreviewOpen] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
@@ -163,6 +165,8 @@ export default function TransactionsPage() {
     }
     return { buys, sells, income };
   }, [transactions]);
+
+  const holdingsById = useMemo(() => new Map(holdings.map((holding) => [holding.id, holding])), [holdings]);
 
   const accountOptions = useMemo(
     () => [
@@ -235,7 +239,6 @@ export default function TransactionsPage() {
     }
     setHoldings(nextReconciliation.nextHoldings);
 
-    hapticDestructive();
     deleteTransaction(transaction.id);
   }
 
@@ -243,310 +246,220 @@ export default function TransactionsPage() {
     return <div className="skeleton h-[30rem] rounded-2xl" />;
   }
 
-  return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="sm:hidden">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <div className="ledger-kicker">Capital movements</div>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text-primary">Activity</h1>
-            <p className="mt-1 text-xs text-text-muted">{transactions.length} ledger entr{transactions.length === 1 ? "y" : "ies"}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              tap();
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-accent-violet text-white transition-transform active:scale-[0.97]"
-            aria-label="Add transaction"
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        </div>
+  const openEditor = (transaction: PortfolioTransaction | null) => {
+    setOpenRowId(null);
+    setEditing(transaction);
+    setModalOpen(true);
+  };
 
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex items-center gap-2">
+        <div
+          className="e-segmented flex-1 sm:max-w-md"
+          role="radiogroup"
+          aria-label="Show"
+        >
+          {FILTERS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="radio"
+              aria-checked={filter === item.value}
+              onClick={() => {
+                setFilter(item.value);
+                setOpenRowId(null);
+              }}
+              className="!px-1"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 max-sm:hidden" />
         {purchaseImport.additions.length ? (
           <button
             type="button"
-            onClick={() => {
-              tap();
-              setImportPreviewOpen(true);
-            }}
-            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border-default bg-bg-card px-4 py-2.5 text-sm font-semibold text-text-primary"
+            onClick={() => setImportPreviewOpen(true)}
+            className="e-button e-button-secondary max-sm:hidden"
           >
-            Import {purchaseImport.additions.length} existing purchase{purchaseImport.additions.length === 1 ? "" : "s"}
+            Import existing purchases
           </button>
         ) : null}
+        <button
+          type="button"
+          onClick={() => openEditor(null)}
+          className="app-press grid h-[38px] w-[38px] shrink-0 place-items-center rounded-xl bg-accent-violet text-white sm:w-auto sm:px-4"
+          aria-label="Add transaction"
+        >
+          <span className="flex items-center gap-1.5">
+            <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden="true">
+              <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+            </svg>
+            <span className="text-[15px] font-semibold max-sm:hidden">Add transaction</span>
+          </span>
+        </button>
       </div>
 
-      <div className="hidden flex-col gap-4 sm:flex sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="ledger-kicker">Capital movements</div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-text-primary">Transactions</h1>
-          <p className="mt-2 max-w-2xl text-sm text-text-secondary">
-            Buys, sells, and splits automatically control Holdings quantities and average costs.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {purchaseImport.additions.length ? (
-            <button
-              type="button"
-              onClick={() => {
-                tap();
-                setImportPreviewOpen(true);
-              }}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-default bg-bg-card px-5 py-3 text-sm font-semibold text-text-primary hover:bg-bg-elevated"
-            >
-              Import existing purchases
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              tap();
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-violet px-5 py-3 text-sm font-semibold text-white transition-[filter,transform] hover:brightness-105 active:scale-[0.97]"
-          >
-            Add transaction
-          </button>
-        </div>
-      </div>
+      {purchaseImport.additions.length ? (
+        <button
+          type="button"
+          onClick={() => setImportPreviewOpen(true)}
+          className="app-press e-card flex h-12 w-full items-center justify-between px-4 text-[15px] text-text-primary sm:hidden"
+        >
+          Import {purchaseImport.additions.length} existing purchase{purchaseImport.additions.length === 1 ? "" : "s"}
+          <span className="text-text-secondary">›</span>
+        </button>
+      ) : null}
 
       {transactionSyncWarning ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-2xl bg-accent-amber/10 px-4 py-3 text-sm text-text-primary">
           {transactionSyncWarning}
         </div>
       ) : null}
 
       {importMessage ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="rounded-2xl bg-accent-gain-bg px-4 py-3 text-sm text-accent-gain">
           {importMessage}
         </div>
       ) : null}
 
       {activityEngineReady && reconciliation.issues.length ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4">
-          <div className="text-sm font-semibold text-amber-900">Holdings need attention</div>
-          <p className="mt-1 text-xs text-amber-700">Some Activity entries could not be synchronized.</p>
-          <ul className="mt-3 space-y-1.5 text-xs text-amber-800">
-            {reconciliation.issues.map((issue) => (
-              <li key={`${issue.transactionId}-${issue.message}`}>• {issue.message}</li>
-            ))}
+        <section id="needs-review" aria-label="Entries to fix" className="overflow-hidden rounded-2xl bg-accent-amber/10">
+          <h2 className="px-4 pb-1 pt-3.5 text-[15px] font-semibold text-text-primary">
+            {reconciliation.issues.length} {reconciliation.issues.length === 1 ? "entry" : "entries"} to fix
+          </h2>
+          <ul>
+            {reconciliation.issues.map((issue) => {
+              const transaction = transactions.find((item) => item.id === issue.transactionId);
+              return (
+                <li key={`${issue.transactionId}-${issue.message}`} className="border-t border-accent-amber/15 first:border-t-0">
+                  <button
+                    type="button"
+                    disabled={!transaction}
+                    onClick={() => transaction && openEditor(transaction)}
+                    className="app-press flex w-full items-center gap-3 px-4 py-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] text-text-primary">{issue.message}</span>
+                      <span className="mt-0.5 block text-[12px] text-text-secondary">{ISSUE_FIXES[issue.kind]}</span>
+                    </span>
+                    {transaction ? <span className="text-[17px] text-text-muted" aria-hidden="true">›</span> : null}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
-        </div>
+        </section>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-        <SummaryCard label="Buy entries" value={String(totals.buys)} note="Recorded purchases" />
-        <SummaryCard label="Sell entries" value={String(totals.sells)} note="Recorded disposals" />
-        <SummaryCard label="Income entries" value={String(totals.income)} note="Dividends and distributions" />
-        <SummaryCard
-          label="Realized P/L"
-          value={formatOrMask(convertAed(reconciliation.realizedGainAed), displayCurrency, isAmountsVisible)}
-          note="Closed trades, after fees"
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+        <section aria-label="Activity summary" className="e-card p-[18px]">
+          <div className="text-[13px] font-medium text-text-secondary">Realized P/L</div>
+          <div className={`mt-1 text-[28px] font-extrabold leading-9 tracking-[-0.03em] tabular-nums ${
+            reconciliation.realizedGainAed > 0 ? "text-accent-gain" : reconciliation.realizedGainAed < 0 ? "text-accent-loss" : "text-text-primary"
+          }`}>
+            {formatOrMask(convertAed(reconciliation.realizedGainAed), displayCurrency, isAmountsVisible)}
+          </div>
+          <div className="mt-3 grid grid-cols-3 border-t border-border-subtle pt-3 tabular-nums">
+            {[
+              ["Buys", totals.buys],
+              ["Sells", totals.sells],
+              ["Income", totals.income],
+            ].map(([label, count]) => (
+              <div key={label}>
+                <div className="text-[12px] text-text-secondary">{label}</div>
+                <div className="mt-0.5 text-[16px] font-bold text-text-primary">{count}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <CashAccountsCard
+          cash={cash}
+          portfolioValueAed={summary.totalValue}
+          isAmountsVisible={isAmountsVisible}
+          showNetWorth={false}
+          collapsibleOnMobile
         />
       </div>
 
-      <CashAccountsCard
-        cash={cash}
-        portfolioValueAed={summary.totalValue}
-        isAmountsVisible={isAmountsVisible}
-        showNetWorth={false}
-        collapsibleOnMobile
-      />
-
       {activityEngineReady && <MonthlyInvestments />}
 
-      <section className="overflow-visible rounded-xl border border-border-default bg-bg-card sm:overflow-hidden">
-        <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-t-xl border-b border-border-default bg-bg-card px-4 py-4 sm:static sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div>
-            <h2 className="font-semibold text-text-primary">Ledger entries</h2>
-            <p className="mt-0.5 text-xs text-text-muted">{transactions.length} total</p>
-          </div>
-          <div className="flex gap-1 overflow-x-auto pb-1 sm:pb-0">
-            {FILTERS.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => {
-                  setFilter(item.value);
-                  setMobileActionMenuId(null);
-                }}
-                className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                  filter === item.value
-                    ? "bg-accent-violet text-white"
-                    : "bg-bg-elevated text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
+      <section aria-label="Ledger" className="space-y-3">
         {filteredTransactions.length ? (
-          <>
-          <div className="sm:hidden">
-            {groupedTransactions.map((group) => (
-              <div key={group.date}>
-                <div className="border-b border-border-subtle bg-bg-elevated px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-                  {formatActivityGroupDate(group.date)}
-                </div>
-                {group.entries.map((transaction, transactionIndex) => {
+          groupedTransactions.map((group) => (
+            <div key={group.date}>
+              <h2 className="ledger-kicker px-4 pb-1.5">{formatActivityGroupDate(group.date)}</h2>
+              <div className="e-card overflow-hidden">
+                {group.entries.map((transaction, index) => {
                   const direction = transactionDirection(transaction.type);
                   const displayAmount = transactionDisplayAmount(transaction);
-                  const amountTone = direction > 0
-                    ? "text-accent-gain"
-                    : direction < 0
-                      ? "text-accent-loss"
-                      : "text-text-primary";
-
+                  const amountTone = direction > 0 ? "text-accent-gain" : "text-text-primary";
+                  const holding = transaction.holdingId ? holdingsById.get(transaction.holdingId) : undefined;
                   return (
                     <div
                       key={transaction.id}
-                      className={`relative ${transactionIndex ? "border-t border-border-subtle" : ""}`}
+                      className={index ? "relative before:absolute before:left-16 before:right-0 before:top-0 before:z-10 before:h-px before:bg-border-subtle" : ""}
                     >
-                      <div className="flex items-center gap-2 px-3 py-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            tap();
-                            setEditing(transaction);
-                            setModalOpen(true);
-                          }}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                        >
-                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bg-elevated text-xs font-semibold text-text-secondary">
+                      <SwipeRow
+                        label={`${transactionTitle(transaction)}, ${TRANSACTION_TYPE_LABELS[transaction.type]}. Edit`}
+                        open={openRowId === transaction.id}
+                        onOpenChange={(open) => setOpenRowId(open ? transaction.id : null)}
+                        onSelect={() => {
+                          if (openRowId) {
+                            setOpenRowId(null);
+                            return;
+                          }
+                          openEditor(transaction);
+                        }}
+                        onEdit={() => openEditor(transaction)}
+                        onDelete={() => {
+                          setOpenRowId(null);
+                          handleDeleteTransaction(transaction);
+                        }}
+                      >
+                        {holding ? (
+                          <AssetLogo holding={holding} />
+                        ) : (
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bg-elevated text-[14px] font-bold text-text-secondary" aria-hidden="true">
                             {TRANSACTION_SYMBOLS[transaction.type]}
                           </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-text-primary">{transactionTitle(transaction)}</span>
-                            <span className="mt-1 block truncate text-[11px] text-text-muted">{TRANSACTION_TYPE_LABELS[transaction.type]} · {transactionDetail(transaction)}</span>
-                            {transaction.addedBy ? (
-                              <span className="mt-1 block truncate text-[11px] font-medium text-text-secondary">Added by {transaction.addedBy}</span>
-                            ) : null}
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[16px] font-semibold text-text-primary">{transactionTitle(transaction)}</span>
+                          <span className="block truncate text-[13px] text-text-secondary">
+                            {TRANSACTION_TYPE_LABELS[transaction.type]} · {transactionDetail(transaction)}
                           </span>
-                          <span className="ml-auto shrink-0 text-right">
-                            <span className={`block font-mono text-xs font-semibold tabular-nums ${amountTone}`}>
-                              {transaction.type === "split"
-                                ? "—"
-                                : `${direction > 0 ? "+" : direction < 0 ? "−" : ""}${formatOrMask(displayAmount, transaction.currency, isAmountsVisible)}`}
-                            </span>
-                            <span className="mt-1 block max-w-24 truncate text-[10px] text-text-muted">{transaction.platform}</span>
+                          {transaction.addedBy ? (
+                            <span className="block truncate text-[12px] text-text-muted">Added by {transaction.addedBy}</span>
+                          ) : null}
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className={`block text-[16px] font-semibold ${amountTone}`}>
+                            {transaction.type === "split"
+                              ? "—"
+                              : `${direction > 0 ? "+" : direction < 0 ? "−" : ""}${formatOrMask(displayAmount, transaction.currency, isAmountsVisible)}`}
                           </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            tap();
-                            setMobileActionMenuId((current) => current === transaction.id ? null : transaction.id);
-                          }}
-                          className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-text-muted hover:bg-bg-elevated"
-                          aria-label={`Actions for ${transactionTitle(transaction)}`}
-                          aria-expanded={mobileActionMenuId === transaction.id}
-                        >
-                          ···
-                        </button>
-                      </div>
-
-                      {mobileActionMenuId === transaction.id ? (
-                        <div className="absolute right-3 top-12 z-30 min-w-36 overflow-hidden rounded-xl border border-border-default bg-bg-card shadow-xl">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileActionMenuId(null);
-                              setEditing(transaction);
-                              setModalOpen(true);
-                            }}
-                            className="block min-h-11 w-full px-4 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-bg-elevated"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileActionMenuId(null);
-                              handleDeleteTransaction(transaction);
-                            }}
-                            className="block min-h-11 w-full border-t border-border-subtle px-4 py-2.5 text-left text-sm font-medium text-accent-loss hover:bg-bg-elevated"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ) : null}
+                          <span className="block max-w-28 truncate text-[13px] text-text-secondary">{transaction.platform}</span>
+                        </span>
+                      </SwipeRow>
                     </div>
                   );
                 })}
               </div>
-            ))}
-          </div>
-
-          <div className="hidden divide-y divide-border-default sm:block">
-            {filteredTransactions.map((transaction) => (
-              <div key={transaction.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <span className="mt-0.5 rounded-full bg-bg-elevated px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                    {TRANSACTION_TYPE_LABELS[transaction.type]}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-text-primary">{transactionTitle(transaction)}</div>
-                    <div className="mt-1 text-xs text-text-muted">
-                      {formatDate(transaction.date)} · {transactionDetail(transaction)}
-                      {transaction.addedBy ? ` · Added by ${transaction.addedBy}` : null}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 sm:justify-end">
-                  <div className="text-right">
-                    <div className="font-mono text-sm font-semibold text-text-primary">
-                      {transaction.type === "split"
-                        ? "—"
-                        : formatOrMask(getTransactionAmount(transaction), transaction.currency, isAmountsVisible)}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-text-muted">{transaction.platform}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing(transaction);
-                      setModalOpen(true);
-                    }}
-                    className="rounded-full border border-border-default px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-elevated"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTransaction(transaction)}
-                    className="rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-          </>
+            </div>
+          ))
         ) : (
-          <div className="px-5 py-16 text-center">
-            <div className="text-sm font-semibold text-text-primary">No transactions yet</div>
-            <p className="mx-auto mt-2 max-w-md text-sm text-text-muted">
+          <div className="e-card px-6 py-12 text-center">
+            <div className="text-[17px] font-semibold text-text-primary">No transactions yet</div>
+            <p className="mx-auto mt-1 max-w-md text-[14px] text-text-secondary">
               {purchaseImport.total
                 ? "Import your existing purchase history or add your first entry manually."
                 : "Add your first entry to begin building an auditable portfolio history."}
             </p>
             {purchaseImport.total ? (
-              <button
-                type="button"
-                onClick={() => setImportPreviewOpen(true)}
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-accent-violet px-5 py-3 text-sm font-semibold text-white hover:brightness-105"
-              >
+              <button type="button" onClick={() => setImportPreviewOpen(true)} className="e-button e-button-primary mt-4">
                 Preview {purchaseImport.additions.length} purchase{purchaseImport.additions.length === 1 ? "" : "s"}
               </button>
             ) : null}
@@ -555,12 +468,12 @@ export default function TransactionsPage() {
       </section>
 
       {importPreviewOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="purchase-import-title"
-            className="w-full rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-3xl sm:p-6"
+            className="w-full rounded-t-[28px] bg-bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-[28px] sm:p-6"
           >
             <h2 id="purchase-import-title" className="text-xl font-semibold text-text-primary">
               Import existing purchases?
@@ -578,7 +491,7 @@ export default function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => setImportPreviewOpen(false)}
-                className="min-h-11 rounded-full border border-border-default px-5 py-2.5 text-sm font-semibold text-text-secondary hover:bg-bg-elevated"
+                className="e-button e-button-secondary"
               >
                 Cancel
               </button>
@@ -595,7 +508,7 @@ export default function TransactionsPage() {
                       : "All existing purchases are already imported."
                   );
                 }}
-                className="min-h-11 rounded-full bg-accent-violet px-5 py-2.5 text-sm font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                className="e-button e-button-primary"
               >
                 {purchaseImport.additions.length
                   ? `Import ${purchaseImport.additions.length}`
@@ -616,16 +529,6 @@ export default function TransactionsPage() {
           onClose={closeModal}
         />
       ) : null}
-    </div>
-  );
-}
-
-function SummaryCard({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-border-default bg-white p-3 sm:rounded-2xl sm:p-4">
-      <div className="truncate text-[11px] font-medium text-text-muted sm:text-xs">{label}</div>
-      <div className="mt-1.5 truncate font-mono text-base font-semibold text-text-primary sm:mt-2 sm:text-xl">{value}</div>
-      <div className="mt-1 hidden text-[11px] text-text-muted sm:block">{note}</div>
     </div>
   );
 }

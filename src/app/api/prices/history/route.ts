@@ -6,6 +6,7 @@ import { isHolding } from "@/lib/holding-validation";
 import {
   buildHistoricalPortfolioSnapshots,
   getHistoricalPortfolioStartDate,
+  hasUndatedHolding,
 } from "@/lib/historical-portfolio";
 import { normalizeHoldings } from "@/lib/holdings-normalize";
 import { createClient } from "@/lib/supabase/server";
@@ -29,6 +30,12 @@ function getDubaiTodayDateKey() {
   }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+function oneYearBefore(dateKey: string) {
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  date.setUTCFullYear(date.getUTCFullYear() - 1);
+  return date.toISOString().slice(0, 10);
 }
 
 export async function POST(request: Request) {
@@ -60,11 +67,18 @@ export async function POST(request: Request) {
       ? body.transactions.filter(isPortfolioTransaction).map(normalizeTransaction)
       : [];
     const endDate = getDubaiTodayDateKey();
-    const startDate = getHistoricalPortfolioStartDate(holdings, endDate, transactions);
+    const datedStart = getHistoricalPortfolioStartDate(holdings, endDate, transactions);
+    // Holdings with no purchase dates count at today's quantity on every day,
+    // so when any exist, go back a year rather than stopping at the earliest
+    // dated purchase (which may be a holding added last week).
+    const yearAgo = oneYearBefore(endDate);
+    const assumedStart =
+      hasUndatedHolding(holdings, endDate, transactions) && (!datedStart || datedStart > yearAgo);
+    const startDate = assumedStart ? yearAgo : datedStart;
 
     if (!startDate) {
       return Response.json(
-        { success: false, error: "Add at least one purchase date before rebuilding history" },
+        { success: false, error: "Add a holding before rebuilding history" },
         { status: 400 }
       );
     }
@@ -107,6 +121,7 @@ export async function POST(request: Request) {
         endDate,
         unavailableAssets: priceResult.failures.map((failure) => failure.assetName),
         usedFallbackFx: fxResult.failed,
+        assumedStart,
         dividendsIncluded: false,
       },
     });

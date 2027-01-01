@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import AssetLogo from "@/components/AssetLogo";
 import EarningsDetailView from "@/components/dashboard/EarningsDetailView";
 import { ResultChips } from "@/components/dashboard/EarningsResultSummary";
 import { useEarningsRows } from "@/hooks/useHoldingsEarnings";
@@ -18,8 +19,6 @@ import {
   toneClass,
   type EarningsRow,
 } from "@/lib/earnings";
-import { tap } from "@/lib/haptics";
-import { timeAgo } from "@/lib/utils";
 
 type EarningsView = "upcoming" | "reported";
 
@@ -78,7 +77,6 @@ export default function DashboardEarningsContent({ holdings, totalValue, isAmoun
   const next = rows.find((row) => row.summary?.upcoming);
 
   const selectRow = (symbol: string) => {
-    tap();
     setSelectedSymbol(symbol);
     setMobileDetailOpen(true);
     if (window.matchMedia?.("(max-width: 1023px)").matches) {
@@ -88,14 +86,14 @@ export default function DashboardEarningsContent({ holdings, totalValue, isAmoun
 
   if (!rows.length && !uncovered.length) {
     return (
-      <section className="dashboard-card rounded-2xl border border-border-default bg-bg-card px-5 py-10 text-center">
-        <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">No stocks to track</h2>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-text-muted">
+      <section className="e-card px-6 py-12 text-center">
+        <h2 className="text-[17px] font-semibold text-text-primary">No stocks to track</h2>
+        <p className="mx-auto mt-1 max-w-sm text-[14px] text-text-secondary">
           Earnings apply to individual company stocks. ETFs, funds, crypto and cash don&apos;t report earnings.
         </p>
         <Link
           href="/dashboard/holdings"
-          className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-accent-violet px-4 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
+          className="e-button e-button-primary mt-4"
         >
           Go to Holdings
         </Link>
@@ -104,95 +102,84 @@ export default function DashboardEarningsContent({ holdings, totalValue, isAmoun
   }
 
   return (
-    <section ref={sectionRef} className="dashboard-card scroll-mt-4 overflow-hidden rounded-2xl border border-border-default bg-bg-card">
-      <div className="flex flex-col gap-3 border-b border-border-default px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
-        <div className="flex flex-col gap-1">
-          <div className="ledger-kicker">Earnings</div>
-          <h2 className="font-display text-lg font-semibold tracking-[-0.03em] text-text-primary">
-            {rows.length} stock{rows.length === 1 ? "" : "s"} you hold
-          </h2>
-          <p className="text-xs text-text-muted">
-            {loading
-              ? "Loading report dates…"
-              : view === "reported"
-                ? "Latest results per stock: EPS, revenue and guidance."
-                : next?.summary?.upcoming
-                  ? `Next up: ${next.symbol} on ${formatEarningsDate(next.summary.upcoming.date)} (${formatDaysUntil(daysUntil(next.summary.upcoming.date, today)).toLowerCase()})`
-                  : "No upcoming report dates yet."}
-          </p>
-          {!loading && updatedAt ? (
-            <p className={`text-[11px] ${isStaleSnapshot(updatedAt) ? "text-accent-amber" : "text-text-muted"}`}>
-              {isStaleSnapshot(updatedAt)
-                ? `Couldn't refresh recently. Showing data from ${formatShortDate(updatedAt.slice(0, 10))}.`
-                : `Updated ${timeAgo(updatedAt).toLowerCase()}`}
-            </p>
-          ) : null}
-        </div>
-        <div className="inline-flex self-start rounded-lg border border-border-subtle bg-bg-elevated p-0.5 sm:self-auto" role="group" aria-label="Earnings view">
+    <section ref={sectionRef} aria-label="Earnings" className="scroll-mt-24 space-y-4">
+      <div className="space-y-2">
+        <div
+          className="e-segmented sm:max-w-xs"
+          role="radiogroup"
+          aria-label="Earnings view"
+        >
           {(["upcoming", "reported"] as const).map((option) => (
             <button
               key={option}
               type="button"
-              aria-pressed={view === option}
+              role="radio"
+              aria-checked={view === option}
               onClick={() => {
-                tap();
                 setView(option);
                 setSelectedSymbol(null);
                 setMobileDetailOpen(false);
               }}
-              className={`min-h-9 rounded-md px-3 text-xs font-semibold capitalize transition-colors ${
-                view === option ? "bg-bg-card text-text-primary shadow-sm" : "text-text-muted hover:text-text-primary"
-              }`}
+              className="capitalize"
             >
               {option}
             </button>
           ))}
         </div>
+        {/* Only what the list can't show: loading, stale data, or nothing due. */}
+        {loading ? (
+          <p className="px-1 text-[14px] text-text-secondary">Loading report dates…</p>
+        ) : updatedAt && isStaleSnapshot(updatedAt) ? (
+          <p className="px-1 text-[14px] text-accent-amber">
+            Couldn&rsquo;t refresh. Showing data from {formatShortDate(updatedAt.slice(0, 10))}.
+          </p>
+        ) : view === "upcoming" && !next?.summary?.upcoming ? (
+          <p className="px-1 text-[14px] text-text-secondary">No upcoming report dates yet.</p>
+        ) : null}
       </div>
 
       {error ? (
-        <div className="border-b border-border-default bg-accent-loss-bg px-4 py-3 text-sm text-accent-loss sm:px-5">
-          Couldn&apos;t load earnings data. {error}
-        </div>
+        <div className="rounded-2xl bg-accent-loss-bg px-4 py-3 text-sm text-accent-loss">Couldn&apos;t load earnings data. {error}</div>
       ) : null}
 
       {view === "reported" && !loading ? (
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border-default px-4 py-3 text-xs text-text-muted sm:px-5">
-          <span>
-            Last 12 months: <span className="font-mono font-semibold text-accent-gain">{reportedSummary.beats}</span> EPS beats ·{" "}
-            <span className="font-mono font-semibold text-accent-loss">{reportedSummary.misses}</span> misses
-          </span>
+        <div className="e-card grid grid-cols-2 gap-3 p-4 tabular-nums">
+          <div>
+            <div className="text-[12px] text-text-secondary">EPS beats · 12 months</div>
+            <div className="mt-0.5 text-[17px] font-bold">
+              <span className="text-accent-gain">{reportedSummary.beats}</span>
+              <span className="text-text-muted"> / </span>
+              <span className="text-accent-loss">{reportedSummary.misses} missed</span>
+            </div>
+          </div>
           {reportedSummary.biggestMove?.result.priceReaction ? (
-            <span>
-              Biggest move{" "}
-              <span className={`font-mono font-semibold ${toneClass(reportedSummary.biggestMove.result.priceReaction.changePercent)}`}>
+            <div>
+              <div className="text-[12px] text-text-secondary">Biggest move · {formatShortDate(reportedSummary.biggestMove.result.reportedDate)}</div>
+              <div className={`mt-0.5 text-[17px] font-bold ${toneClass(reportedSummary.biggestMove.result.priceReaction.changePercent)}`}>
                 {reportedSummary.biggestMove.row.symbol} {formatSignedPercent(reportedSummary.biggestMove.result.priceReaction.changePercent)}
-              </span>{" "}
-              ({formatShortDate(reportedSummary.biggestMove.result.reportedDate)})
-            </span>
+              </div>
+            </div>
           ) : null}
         </div>
       ) : null}
 
       {loading ? (
-        <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <div className="skeleton h-64 rounded-xl" />
-          <div className="skeleton hidden h-64 rounded-xl lg:block" />
+        <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div className="skeleton h-72 rounded-[24px]" />
+          <div className="skeleton hidden h-72 rounded-[24px] lg:block" />
         </div>
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
-          <nav
-            aria-label="Stocks"
-            className={`${mobileDetailOpen ? "hidden lg:block" : ""} lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-border-subtle`}
-          >
+        <div className="gap-4 lg:grid lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)] lg:items-start">
+          <nav aria-label="Stocks" className={`${mobileDetailOpen ? "hidden lg:block" : ""} space-y-3 lg:sticky lg:top-[calc(var(--topbar-height)+16px)]`}>
             {groups.map((group) => (
               <div key={group.label}>
-                <div className="px-4 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted sm:px-5 lg:border-b lg:border-border-subtle lg:bg-bg-secondary lg:py-2">
-                  {group.label}
-                </div>
-                <ul className="grid gap-3 px-4 pb-2 pt-2 sm:grid-cols-2 sm:px-5 lg:block lg:p-0">
-                  {group.rows.map((row) => (
-                    <li key={row.symbol}>
+                <h2 className="ledger-kicker px-4 pb-1.5">{group.label}</h2>
+                <ul className="e-card overflow-hidden">
+                  {group.rows.map((row, index) => (
+                    <li
+                      key={row.symbol}
+                      className={index ? "relative before:absolute before:left-16 before:right-0 before:top-0 before:h-px before:bg-border-subtle" : ""}
+                    >
                       <StockItem
                         row={row}
                         view={view}
@@ -207,38 +194,33 @@ export default function DashboardEarningsContent({ holdings, totalValue, isAmoun
             ))}
           </nav>
 
-          <div className={`${mobileDetailOpen ? "block" : "hidden"} min-w-0 px-4 py-4 sm:px-5 sm:py-5 lg:block`}>
+          <div className={`${mobileDetailOpen ? "block" : "hidden"} min-w-0 lg:block`}>
             <button
               type="button"
-              onClick={() => {
-                tap();
-                setMobileDetailOpen(false);
-              }}
-              className="mb-4 inline-flex min-h-9 items-center gap-1 rounded-lg border border-border-subtle px-3 text-xs font-semibold text-text-secondary lg:hidden"
+              onClick={() => setMobileDetailOpen(false)}
+              className="app-press -ml-1 mb-2 inline-flex min-h-11 items-center gap-0.5 text-[17px] text-accent lg:hidden"
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fillRule="evenodd" d="M12.78 5.22a.75.75 0 010 1.06L9.06 10l3.72 3.72a.75.75 0 11-1.06 1.06l-4.25-4.25a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0z" clipRule="evenodd" />
+              <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m12.5 4.5-5.5 5.5 5.5 5.5" />
               </svg>
               All stocks
             </button>
-            {selected ? (
-              <EarningsDetailView key={selected.symbol} row={selected} today={today} isAmountsVisible={isAmountsVisible} />
-            ) : (
-              <p className="text-sm text-text-muted">No reports to show yet.</p>
-            )}
+            <div className="e-card p-4 sm:p-5">
+              {selected ? (
+                <EarningsDetailView key={selected.symbol} row={selected} today={today} isAmountsVisible={isAmountsVisible} />
+              ) : (
+                <p className="text-sm text-text-muted">No reports to show yet.</p>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      <div className="border-t border-border-default px-4 py-3 text-[11px] text-text-muted sm:px-5">
-        {uncovered.length ? (
-          <p>
-            No earnings data for {uncovered.map((holding) => `${holding.assetName} (${holding.ticker})`).join(", ")}.
-          </p>
-        ) : (
-          <p>Estimated dates follow past reporting patterns; projected dates are one quarter after the last report.</p>
-        )}
-      </div>
+      {uncovered.length ? (
+        <p className="px-4 text-center text-[12px] text-text-muted">
+          No earnings data for {uncovered.map((holding) => holding.ticker || holding.assetName).join(", ")}.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -267,34 +249,34 @@ function StockItem({
       type="button"
       onClick={onSelect}
       aria-current={selected ? "true" : undefined}
-      className={`block w-full rounded-xl border border-border-subtle p-4 text-left transition-colors hover:bg-bg-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet lg:rounded-none lg:border-0 lg:border-b lg:border-l-2 lg:px-5 lg:py-3 ${
-        selected ? "lg:border-l-accent-violet lg:bg-bg-card-hover" : "lg:border-l-transparent"
-      }`}
+      className={`app-press flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${selected ? "lg:bg-accent-violet-bg" : "hover:bg-bg-card-hover"}`}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-sm font-semibold text-text-primary">{names}</span>
-        {view === "upcoming" && days !== null ? (
-          <span className={`shrink-0 text-xs ${days <= 7 ? "font-semibold text-accent-violet" : "text-text-muted"}`}>{formatDaysUntil(days)}</span>
-        ) : view === "reported" && move !== undefined && move !== null ? (
-          <span className={`shrink-0 font-mono text-xs font-semibold ${toneClass(move)}`} title="Stock move after the report">
-            {formatSignedPercent(move)}
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-0.5 truncate font-mono text-[11px] text-text-muted">
-        {row.symbol}
-        {view === "upcoming"
-          ? upcoming
-            ? ` · ${formatEarningsDate(upcoming.date)}${upcoming.status === "confirmed" ? "" : ` · ${upcoming.status}`}`
-            : " · no date yet"
-          : latest
-            ? ` · ${latest.fiscalQuarter} · ${formatShortDate(latest.reportedDate)}`
-            : ""}
-      </div>
-      <div className="mt-2">
-        {view === "upcoming" ? <span className="mb-1 block text-[10px] uppercase tracking-[0.1em] text-text-muted">Last report</span> : null}
-        <ResultChips result={latest} />
-      </div>
+      {row.holdings[0] ? <AssetLogo holding={row.holdings[0]} /> : null}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate text-[16px] font-semibold text-text-primary">{names}</span>
+          {view === "upcoming" && days !== null ? (
+            <span className={`shrink-0 text-[13px] ${days <= 7 ? "font-semibold text-accent" : "text-text-secondary"}`}>{formatDaysUntil(days)}</span>
+          ) : view === "reported" && move !== undefined && move !== null ? (
+            <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${toneClass(move)}`} title="Stock move after the report">
+              {formatSignedPercent(move)}
+            </span>
+          ) : null}
+        </span>
+        <span className="block truncate text-[13px] text-text-secondary">
+          {row.symbol}
+          {view === "upcoming"
+            ? upcoming
+              ? ` · ${formatEarningsDate(upcoming.date)}${upcoming.status === "confirmed" ? "" : ` · ${upcoming.status}`}`
+              : " · no date yet"
+            : latest
+              ? ` · ${latest.fiscalQuarter} · ${formatShortDate(latest.reportedDate)}`
+              : ""}
+        </span>
+        <span className="mt-1.5 block">
+          <ResultChips result={latest} />
+        </span>
+      </span>
     </button>
   );
 }

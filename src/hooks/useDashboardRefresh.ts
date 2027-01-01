@@ -5,7 +5,6 @@ import type { Holding } from "@/lib/constants";
 import { registerDashboardRefreshHandler } from "@/lib/dashboard/refresh-controller";
 import { refreshDashboardPrices, type RefreshFailure } from "@/lib/dashboard/refresh";
 import { applyRefreshedPrices } from "@/lib/dashboard/holdings-sync";
-import { threshold as hapticThreshold, success as hapticSuccess, destructive as hapticError } from "@/lib/haptics";
 
 const LIVE_REFRESH_INTERVAL_MS = 60 * 1000;
 const FULL_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
@@ -69,7 +68,6 @@ export function useDashboardRefresh({
       setRefreshFailures(refreshedState.failures);
       setRefreshError(null);
       if (provideFeedback) {
-        hapticSuccess();
       }
 
       if (refreshedState.inrToAedRate) {
@@ -82,7 +80,6 @@ export function useDashboardRefresh({
     } catch (error) {
       setRefreshError(error instanceof Error ? error.message : "Refresh failed");
       if (provideFeedback) {
-        hapticError();
       }
       console.error("Price refresh error:", error);
     } finally {
@@ -206,7 +203,6 @@ export function useDashboardRefresh({
       // Haptic feedback when crossing the release threshold
       if (damped >= PULL_THRESHOLD && !crossedThresholdRef.current) {
         crossedThresholdRef.current = true;
-        hapticThreshold();
       } else if (damped < PULL_THRESHOLD) {
         crossedThresholdRef.current = false;
       }

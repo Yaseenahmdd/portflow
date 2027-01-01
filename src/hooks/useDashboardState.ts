@@ -15,6 +15,7 @@ export function useDashboardState(initialUserId: string) {
   const transactionState = useTransactions(holdingsState.userId);
   const activityEngine = useActivityHoldingsEngine({
     mounted: holdingsState.mounted,
+    transactionsMounted: transactionState.mounted,
     transactionsHydrated: transactionState.initialSyncComplete,
     userId: holdingsState.userId,
     holdings: holdingsState.holdings,
@@ -45,7 +46,8 @@ export function useDashboardState(initialUserId: string) {
     ]
   );
   const snapshotsState = usePortfolioSnapshots({
-    mounted: holdingsState.mounted && activityEngine.activityEngineSettled,
+    mounted: holdingsState.mounted,
+    canRecord: holdingsState.mounted && activityEngine.activityEngineSettled,
     userId: holdingsState.userId,
     holdingsCount: holdingsState.holdings.length,
     summary: {
@@ -68,6 +70,8 @@ export function useDashboardState(initialUserId: string) {
     deleteTransaction: transactionState.deleteTransaction,
     importTransactions: transactionState.importTransactions,
     ...activityEngine,
+    /** The database copy is still being fetched; cached numbers are on screen. */
+    syncing: holdingsState.syncing || !transactionState.initialSyncComplete,
     cash,
   };
 }

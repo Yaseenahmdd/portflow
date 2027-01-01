@@ -11,6 +11,9 @@ import type { PortfolioTransaction } from "@/lib/transactions";
 
 interface ActivityHoldingsEngineOptions {
   mounted: boolean;
+  /** Transactions from this device are loaded. */
+  transactionsMounted: boolean;
+  /** Transactions have been checked against the database. */
   transactionsHydrated: boolean;
   userId: string;
   holdings: Holding[];
@@ -21,6 +24,7 @@ interface ActivityHoldingsEngineOptions {
 
 export function useActivityHoldingsEngine({
   mounted,
+  transactionsMounted,
   transactionsHydrated,
   userId,
   holdings,
@@ -105,7 +109,9 @@ export function useActivityHoldingsEngine({
   ]);
 
   return {
-    activityEngineReady: mounted && transactionsHydrated && ready,
+    // Ready to draw from this device's data. Changes to holdings still wait
+    // for the database copy of the ledger (see the effect above).
+    activityEngineReady: mounted && transactionsMounted && ready,
     activityEngineSettled:
       mounted &&
       transactionsHydrated &&

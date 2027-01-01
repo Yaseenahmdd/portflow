@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { CashBalanceSummary } from "@/lib/cash-balances";
 import { formatOrMask } from "@/lib/utils";
-import { tap } from "@/lib/haptics";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 
 export default function CashAccountsCard({
@@ -24,12 +23,11 @@ export default function CashAccountsCard({
   const netWorthAed = portfolioValueAed + cash.totalCashAed;
 
   return (
-    <section className="dashboard-card overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm">
+    <section className="overflow-hidden e-card">
       {collapsibleOnMobile ? (
         <button
           type="button"
           onClick={() => {
-            tap();
             setMobileOpen((current) => !current);
           }}
           className={`flex min-h-16 w-full items-center justify-between gap-4 px-4 py-3 text-left sm:hidden ${mobileOpen ? "border-b border-border-default" : ""}`}
@@ -37,7 +35,6 @@ export default function CashAccountsCard({
         >
           <span>
             <span className="block text-sm font-semibold text-text-primary">Cash accounts</span>
-            <span className="mt-0.5 block text-[11px] text-text-muted">{cash.accounts.length} active account{cash.accounts.length === 1 ? "" : "s"}</span>
           </span>
           <span className="flex items-center gap-3">
             <span className="text-right">
@@ -55,7 +52,7 @@ export default function CashAccountsCard({
 
       <div className={`${collapsibleOnMobile ? "hidden sm:flex" : "flex"} flex-col gap-3 border-b border-border-default px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
         <div>
-          <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
+          <h2 className="text-[17px] font-semibold text-text-primary">
             Cash accounts
           </h2>
           <p className="mt-1 text-xs text-text-muted">Calculated from Activity by platform and currency.</p>

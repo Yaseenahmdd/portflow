@@ -6,11 +6,10 @@ import HoldingModal from "@/components/HoldingModal";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
 import { useDeleteHolding } from "@/hooks/useDeleteHolding";
 import type { Holding } from "@/lib/constants";
-import { destructive, medium, tap } from "@/lib/haptics";
 
-const BUTTON = "inline-flex min-h-11 items-center px-2.5 text-[13px] font-medium";
+const BUTTON = "app-press inline-flex min-h-11 items-center px-2.5 text-[16px]";
 
-/** Edit and delete for phones, where the Holdings list has no row menu. */
+/** Edit and delete on a holding's page. */
 export default function HoldingActions({ holding }: { holding: Holding }) {
   const router = useRouter();
   const { inrToAedRate, activityManagedHoldingIds, saveHolding } = useDashboardStateContext();
@@ -20,16 +19,15 @@ export default function HoldingActions({ holding }: { holding: Holding }) {
 
   return (
     <>
-      <div className="-mr-2.5 flex items-center sm:hidden">
+      <div className="-mr-2.5 flex items-center">
         {confirming ? (
           <>
-            <button type="button" onClick={() => { tap(); setConfirming(false); }} className={`${BUTTON} text-text-secondary`}>
+            <button type="button" onClick={() => { setConfirming(false); }} className={`${BUTTON} text-accent`}>
               Cancel
             </button>
             <button
               type="button"
               onClick={() => {
-                destructive();
                 if (deleteHolding(holding.id)) router.replace("/dashboard/holdings");
                 else setConfirming(false);
               }}
@@ -40,10 +38,10 @@ export default function HoldingActions({ holding }: { holding: Holding }) {
           </>
         ) : (
           <>
-            <button type="button" onClick={() => { tap(); setEditing(true); }} className={`${BUTTON} text-text-secondary`}>
+            <button type="button" onClick={() => { setEditing(true); }} className={`${BUTTON} text-accent`}>
               Edit
             </button>
-            <button type="button" onClick={() => { medium(); setConfirming(true); }} className={`${BUTTON} text-text-secondary`}>
+            <button type="button" onClick={() => { setConfirming(true); }} className={`${BUTTON} text-accent-loss`}>
               Delete
             </button>
           </>

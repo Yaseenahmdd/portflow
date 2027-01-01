@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import AssetLogo from "@/components/AssetLogo";
 import HoldingPriceChart from "@/components/HoldingPriceChart";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
@@ -37,10 +38,10 @@ function formatPercent(value: number) {
 
 function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="dashboard-card mb-4 min-w-0 break-inside-avoid rounded-xl border border-border-default bg-bg-card p-4 sm:mb-6 sm:p-6">
+    <section className="mb-4 min-w-0 break-inside-avoid e-card p-[18px] lg:mb-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">{title}</h2>
-        {aside ? <span className="shrink-0 text-xs text-text-muted">{aside}</span> : null}
+        <h2 className="text-[17px] font-semibold text-text-primary">{title}</h2>
+        {aside ? <span className="shrink-0 text-[13px] text-text-secondary">{aside}</span> : null}
       </div>
       {children}
     </section>
@@ -49,9 +50,9 @@ function Card({ title, aside, children }: { title: string; aside?: ReactNode; ch
 
 function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <dt className="text-[13px] text-text-secondary">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-mono text-[13px] tabular-nums text-text-primary">{children}</dd>
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className="text-[15px] text-text-secondary">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-[15px] font-semibold tabular-nums text-text-primary">{children}</dd>
     </div>
   );
 }
@@ -118,29 +119,42 @@ export default function HoldingDetailContent({ holding, transactions, totalValue
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">{holding.assetName}</h1>
-          <p className="mt-1 text-[13px] text-text-muted">
-            {[holding.ticker, holding.assetClass, holding.platform].filter(Boolean).join(" · ")}
-          </p>
+      <header className="e-card p-[18px]">
+        <div className="flex items-center gap-3">
+          <AssetLogo holding={holding} size={48} />
+          <div className="min-w-0">
+            <h1 className="truncate text-[22px] font-bold leading-7 text-text-primary">{holding.assetName}</h1>
+            <p className="truncate text-[13px] text-text-secondary">
+              {[holding.ticker, holding.assetClass, holding.geography, holding.platform].filter(Boolean).join(" · ")}
+            </p>
+          </div>
         </div>
-        <div className="sm:text-right">
-          <div className="font-mono text-2xl font-semibold tabular-nums text-text-primary">
-            {formatMoney(holding.currentPrice, holding.currency)}
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <div>
+            <div className="text-[13px] font-medium text-text-secondary">Value · {displayCurrency}</div>
+            <div className="text-[34px] font-extrabold leading-10 tracking-[-0.035em] tabular-nums text-text-primary">
+              {money(holding.currentValueAed).replace(/^(AED|\$)\s*/, "")}
+            </div>
+            <div className="mt-0.5 text-[13px] tabular-nums text-text-secondary">
+              {formatQuantity(holding.quantity)} at {formatMoney(holding.currentPrice, holding.currency)}
+            </div>
           </div>
-          <div className={`mt-0.5 text-[13px] ${toneClass(holding.dayGainPct)}`}>
-            {holding.dayGainPct === null ? "No daily change" : `${formatPercent(holding.dayGainPct)} today`}
-            {holding.priceSession === "pre-market" ? <span className="text-text-muted"> · Pre-market</span> : null}
-          </div>
+          {holding.dayGainPct === null ? (
+            <span className="text-[13px] text-text-muted">No daily change</span>
+          ) : (
+            <span className={`rounded-full px-3 py-1 text-[14px] font-bold tabular-nums ${holding.dayGainPct >= 0 ? "bg-accent-gain-bg text-accent-gain" : "bg-accent-loss-bg text-accent-loss"}`}>
+              {holding.dayGainPct >= 0 ? "▲" : "▼"} {Math.abs(holding.dayGainPct).toFixed(2)}% today
+              {holding.priceSession === "pre-market" ? <span className="font-medium opacity-70"> · pre-market</span> : null}
+            </span>
+          )}
         </div>
       </header>
 
       <HoldingPriceChart points={pricePoints} averagePrice={isOpen ? holding.avgBuyPrice : 0} currency={holding.currency} loading={history.loading} />
 
-      <div className="lg:columns-2 lg:gap-6">
+      <div className="lg:columns-2 lg:gap-5">
         <Card title="Total return">
-          <div className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${toneClass(result.totalAed)}`}>
+          <div className={`mt-2 text-[28px] font-extrabold tracking-[-0.03em] tabular-nums ${toneClass(result.totalAed)}`}>
             {signed(result.totalAed)}
             {result.percent !== null ? <span className="ml-2 text-sm">{formatPercent(result.percent)}</span> : null}
           </div>
@@ -199,7 +213,7 @@ export default function HoldingDetailContent({ holding, transactions, totalValue
           </dl>
         </Card>
 
-        <Card title="Activity" aside={entries.length ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}` : undefined}>
+        <Card title="Activity">
           {entries.length ? (
             <ul className={`${ROWS} max-h-96 overflow-y-auto`}>
               {entries.map((entry) => {

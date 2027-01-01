@@ -52,12 +52,11 @@ function buildSectorRows(holdings: ComputedHolding[], cashAed: number): SectorRo
   }));
 }
 
-function SectorCard({ kicker, title, children }: { kicker: string; title: string; children: React.ReactNode }) {
+function SectorCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="dashboard-card min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-card shadow-sm">
+    <section className="dashboard-card min-w-0 overflow-hidden e-card shadow-sm">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
-        <div className="ledger-kicker">{kicker}</div>
-        <h2 className="mt-1 font-display text-base font-semibold tracking-[-0.02em] text-text-primary">{title}</h2>
+        <h2 className="text-[17px] font-semibold text-text-primary">{title}</h2>
       </div>
       {children}
     </section>
@@ -82,7 +81,7 @@ export default function DashboardSectorsContent({
 
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <SectorCard kicker="Allocation" title="Sector allocation">
+      <SectorCard title="Sectors">
         <div className="mt-3 overflow-x-auto" role="region" aria-label="Sector allocation table" tabIndex={0}>
           <table className="w-full text-[13px] leading-4 sm:min-w-[560px]">
             <caption className="sr-only">Market value and share of the portfolio for each sector</caption>
@@ -142,7 +141,7 @@ export default function DashboardSectorsContent({
         </div>
       </SectorCard>
 
-      <SectorCard kicker="Breakdown" title="Sector breakdown">
+      <SectorCard title="Breakdown">
         <SectorPie
           data={pieData}
           formatValue={(value) => money(value)}

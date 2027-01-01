@@ -6,7 +6,6 @@ import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
 import { getBenchmarkReturnSeries, getBenchmarkStartDate } from "@/lib/benchmark-return-series";
 import { BENCHMARKS, getBenchmarkName, type BenchmarkId } from "@/lib/benchmarks";
 import type { ComputedHolding } from "@/lib/constants";
-import { tap } from "@/lib/haptics";
 import {
   getBestAndWorstMarketMoves,
   getContributionAdjustedPerformance,
@@ -68,7 +67,7 @@ function PeriodSelector({
 }) {
   return (
     <div
-      className="flex w-full items-center gap-1 sm:w-auto"
+      className="e-range w-full sm:w-auto"
       role="group"
       aria-label="Select history period"
     >
@@ -80,16 +79,11 @@ function PeriodSelector({
             key={range.label}
             type="button"
             onClick={() => {
-              tap();
               onChange(range.label);
             }}
             aria-pressed={active}
             title={range.name}
-            className={`relative h-11 min-w-0 flex-1 px-1 text-[13px] font-medium transition sm:w-10 sm:flex-none ${
-              active
-                ? "text-text-primary after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-3 after:-translate-x-1/2 after:rounded-full after:bg-accent-violet"
-                : "text-text-muted hover:text-text-primary"
-            }`}
+
           >
             {range.label === "ALL" ? "All" : range.label}
           </button>
@@ -244,19 +238,11 @@ export default function DashboardHistoryContent({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <header>
-        <div>
-          <div className="ledger-kicker">Portfolio record</div>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.04em] text-text-primary">
-            History
-          </h1>
-          <div className="mt-1 text-xs text-text-muted">{dateSpan}</div>
-        </div>
-      </header>
+      <p className="text-sm text-text-muted">{dateSpan}</p>
 
-      <section className="dashboard-card overflow-visible rounded-xl border border-border-default bg-bg-card sm:overflow-hidden">
-        <div className="sticky top-0 z-20 flex flex-col gap-2 rounded-t-xl border-b border-border-default bg-bg-card px-3 py-2 sm:static sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3">
-          <h2 className="hidden font-display text-base font-semibold tracking-[-0.03em] text-text-primary sm:block">
+      <section className="dashboard-card overflow-visible e-card sm:overflow-hidden">
+        <div className="sticky top-[calc(var(--topbar-height)+env(safe-area-inset-top))] z-20 flex flex-col gap-2 rounded-t-[24px] border-b border-border-default bg-bg-card px-3 py-2 sm:static sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3">
+          <h2 className="hidden text-[17px] font-semibold text-text-primary sm:block">
             Period Breakdown
           </h2>
           <div className="max-w-full overflow-x-auto">
@@ -301,7 +287,7 @@ export default function DashboardHistoryContent({
             detail={
               performance.returnPercent !== null
                 ? formatSignedPercent(performance.returnPercent)
-                : "Not enough history"
+                : undefined
             }
             tone={marketTone}
           />
@@ -324,11 +310,11 @@ export default function DashboardHistoryContent({
         </div>
       </section>
 
-      <section className="dashboard-card overflow-hidden rounded-xl border border-border-default bg-bg-card">
+      <section className="dashboard-card overflow-hidden e-card">
         <div className="flex items-center justify-between gap-4 border-b border-border-default px-4 py-3 sm:block sm:px-5">
           <div>
-            <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
-              Activity-adjusted Performance
+            <h2 className="text-[17px] font-semibold text-text-primary">
+              Activity-adjusted performance
             </h2>
             <p className="mt-1 hidden text-xs text-text-muted sm:block">
               Includes recorded sales, dividends, fees, deposits, and withdrawals in this period.
@@ -337,7 +323,6 @@ export default function DashboardHistoryContent({
           <button
             type="button"
             onClick={() => {
-              tap();
               setActivityBreakdownOpen((current) => !current);
             }}
             className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-text-secondary sm:hidden"
@@ -418,16 +403,16 @@ export default function DashboardHistoryContent({
         ) : null}
 
         {transactionPerformance.issues.length ? (
-          <div className="border-t border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 sm:px-5">
+          <div className="border-t border-accent-amber/30 bg-accent-amber/10 px-4 py-3 text-xs text-text-primary sm:px-5">
             {transactionPerformance.issues.length} Activity entr{transactionPerformance.issues.length === 1 ? "y needs" : "ies need"} review before all realized gains can be calculated.
           </div>
         ) : null}
       </section>
 
-      <section className="dashboard-card overflow-hidden rounded-xl border border-border-default bg-bg-card">
+      <section className="dashboard-card overflow-hidden e-card">
         <div className="flex flex-col gap-3 border-b border-border-default px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
-          <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
+          <h2 className="text-[17px] font-semibold text-text-primary">
             If you&apos;d bought the {getBenchmarkName(benchmark)}
           </h2>
           <p className="mt-1 text-xs text-text-muted">
@@ -435,24 +420,19 @@ export default function DashboardHistoryContent({
               ? "Same amounts, same dates, dividends included."
               : benchmarkHistory.loading
                 ? "Loading market comparison…"
-                : benchmarkHistory.error || "Not enough history for this period."}
+                : benchmarkHistory.error}
           </p>
           </div>
-          <div className="flex shrink-0 rounded-lg border border-border-subtle bg-bg-elevated p-0.5" role="group" aria-label="Select benchmark">
+          <div className="e-segmented shrink-0" role="group" aria-label="Select benchmark">
             {BENCHMARKS.map(({ id, name }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={benchmark === id}
                 onClick={() => {
-                  tap();
                   setBenchmark(id);
                 }}
-                className={`min-h-9 flex-1 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors ${
-                  benchmark === id
-                    ? "bg-bg-card text-text-primary ring-1 ring-border-default"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
+                className="!min-h-8"
               >
                 {name}
               </button>
@@ -486,9 +466,9 @@ export default function DashboardHistoryContent({
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
-        <section className="dashboard-card rounded-xl border border-border-default bg-bg-card p-5">
-          <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
-            Market Movement
+        <section className="dashboard-card e-card p-5">
+          <h2 className="text-[17px] font-semibold text-text-primary">
+            Best and worst days
           </h2>
           <div className="mt-3 divide-y divide-border-default">
             <MarketMoveRow label="Best day" move={marketMoves.best} isAmountsVisible={isAmountsVisible} />
@@ -496,9 +476,9 @@ export default function DashboardHistoryContent({
           </div>
         </section>
 
-        <section className="dashboard-card rounded-xl border border-border-default bg-bg-card p-5">
-          <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
-            Current Contributors
+        <section className="dashboard-card e-card p-5">
+          <h2 className="text-[17px] font-semibold text-text-primary">
+            Contributors
           </h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-border-default">
             <ContributorList
@@ -517,9 +497,9 @@ export default function DashboardHistoryContent({
         </section>
       </div>
 
-      <section className="dashboard-card overflow-hidden rounded-xl border border-border-default bg-bg-card">
+      <section className="dashboard-card overflow-hidden e-card">
         <div className="border-b border-border-default px-5 py-4">
-          <h2 className="font-display text-base font-semibold tracking-[-0.03em] text-text-primary">
+          <h2 className="text-[17px] font-semibold text-text-primary">
             Activity
           </h2>
         </div>
@@ -542,7 +522,6 @@ export default function DashboardHistoryContent({
               <button
                 type="button"
                 onClick={() => {
-                  tap();
                   setMobileActivityLimit((current) => current + 10);
                 }}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-bg-elevated px-4 py-2.5 text-sm font-semibold text-text-secondary"
@@ -606,7 +585,7 @@ function MarketMoveRow({
       <div>
         <div className="text-sm font-medium text-text-primary">{label}</div>
         <div className="mt-1 text-xs text-text-muted">
-          {move ? formatDate(move.snapshot.snapshotDate) : "Not enough history"}
+          {move ? formatDate(move.snapshot.snapshotDate) : null}
         </div>
       </div>
       <div className={`text-right font-mono text-sm font-semibold ${valueTone(change)}`}>

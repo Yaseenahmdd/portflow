@@ -18,8 +18,18 @@ export interface LedgerHoldingChange {
 
 export interface LedgerHoldingIssue {
   transactionId: string;
+  /** What is wrong, so the app can say how to fix it. */
+  kind: "unlinked" | "missing-holding" | "currency" | "oversold";
   message: string;
 }
+
+const formatQuantity = (value: number) =>
+  value.toLocaleString("en-US", { maximumFractionDigits: 6 });
+
+const formatDay = (dateKey: string) =>
+  new Date(`${dateKey}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  });
 
 export interface LedgerHoldingsReconciliation {
   nextHoldings: Holding[];
@@ -96,6 +106,7 @@ export function reconcileHoldingsFromLedger(
     if (!transaction.holdingId) {
       issues.push({
         transactionId: transaction.id,
+        kind: "unlinked",
         message: `${transaction.assetName || transaction.ticker || "An asset transaction"} must be linked to a holding.`,
       });
       continue;
@@ -105,6 +116,7 @@ export function reconcileHoldingsFromLedger(
     if (!holding) {
       issues.push({
         transactionId: transaction.id,
+        kind: "missing-holding",
         message: `${transaction.assetName || transaction.ticker || "A transaction"} is linked to a holding that no longer exists.`,
       });
       continue;
@@ -113,6 +125,7 @@ export function reconcileHoldingsFromLedger(
     if (transaction.currency !== holding.currency) {
       issues.push({
         transactionId: transaction.id,
+        kind: "currency",
         message: `${holding.assetName} has a ${transaction.currency} transaction but the holding uses ${holding.currency}.`,
       });
       continue;
@@ -155,7 +168,8 @@ export function reconcileHoldingsFromLedger(
         if (soldQuantity - quantity > QUANTITY_EPSILON) {
           issues.push({
             transactionId: transaction.id,
-            message: `${holding.assetName} sells ${soldQuantity} but only ${quantity} is available on ${transaction.date}.`,
+            kind: "oversold",
+            message: `${holding.assetName} sells ${formatQuantity(soldQuantity)} but only ${formatQuantity(quantity)} is available on ${formatDay(transaction.date)}.`,
           });
           holdingHasBlockingIssue = true;
           continue;

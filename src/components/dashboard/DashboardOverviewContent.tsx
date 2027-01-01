@@ -1,16 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import AllocationCharts from "@/components/AllocationCharts";
-import PortfolioSummaryStrip from "@/components/PortfolioSummaryStrip";
-import PortfolioTrendChart from "@/components/PortfolioTrendChart";
+import Link from "next/link";
+import dynamic from "next/dynamic";
 import DashboardRefreshNotices from "@/components/dashboard/DashboardRefreshNotices";
 import { useDisplayCurrency } from "@/components/dashboard/DisplayCurrencyProvider";
 import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
 import { getBenchmarkReturnSeries, getBenchmarkStartDate } from "@/lib/benchmark-return-series";
 import WeightedPerformance, { usePerformanceWindow, useWeightedPerformance } from "./WeightedPerformance";
 import { getBenchmarkName, type BenchmarkId } from "@/lib/benchmarks";
-import { tap } from "@/lib/haptics";
 import type { ComputedHolding } from "@/lib/constants";
 import type { RefreshFailure } from "@/lib/dashboard/refresh";
 import {
@@ -21,6 +19,21 @@ import type { PortfolioSnapshot } from "@/lib/portfolio-snapshots";
 import { getTotalReturnSeries } from "@/lib/total-return-series";
 import { getTransactionPerformance } from "@/lib/transaction-performance";
 import { useDashboardStateContext } from "@/components/dashboard/DashboardStateProvider";
+import NetWorthCard from "@/components/overview/NetWorthCard";
+import AllocationTreemap from "@/components/overview/AllocationTreemap";
+import TopMovers from "@/components/overview/TopMovers";
+import { timeAgo } from "@/lib/utils";
+
+// The charts sit below the net worth card, and Recharts is the heaviest
+// library here, so the card paints first and the charts load just after.
+const PortfolioTrendChart = dynamic(() => import("@/components/PortfolioTrendChart"), {
+  ssr: false,
+  loading: () => <div className="skeleton h-[420px] rounded-[24px]" />,
+});
+const AllocationCharts = dynamic(() => import("@/components/AllocationCharts"), {
+  ssr: false,
+  loading: () => <div className="skeleton h-[360px] rounded-[24px]" />,
+});
 
 interface DashboardOverviewContentProps {
   holdings: ComputedHolding[];
@@ -34,6 +47,9 @@ interface DashboardOverviewContentProps {
   snapshots: PortfolioSnapshot[];
   refreshError: string | null;
   refreshFailures: RefreshFailure[];
+  latestRefreshAt: string | null;
+  isRefreshing: boolean;
+  onBuildHistory?: () => Promise<string>;
 }
 
 function formatDate(date: string) {
@@ -44,20 +60,6 @@ function formatDate(date: string) {
   });
 }
 
-function getDateSpan(snapshots: PortfolioSnapshot[]) {
-  const first = snapshots[0];
-  const latest = snapshots[snapshots.length - 1];
-
-  if (!first || !latest) {
-    return "No snapshots available";
-  }
-
-  if (first.snapshotDate === latest.snapshotDate) {
-    return `${formatDate(first.snapshotDate)} · 1 snapshot available`;
-  }
-
-  return `${formatDate(first.snapshotDate)} – ${formatDate(latest.snapshotDate)}`;
-}
 
 export default function DashboardOverviewContent({
   holdings,
@@ -71,11 +73,15 @@ export default function DashboardOverviewContent({
   snapshots,
   refreshError,
   refreshFailures,
+  latestRefreshAt,
+  onBuildHistory,
+  isRefreshing,
 }: DashboardOverviewContentProps) {
   const [selectedRange, setSelectedRange] = useState<HistoryRange>("1M");
   const [benchmark, setBenchmark] = useState<BenchmarkId | null>(null);
   const { displayCurrency, displayRate, convertAed } = useDisplayCurrency();
-  const { transactions, inrToAedRate } = useDashboardStateContext();
+  const { transactions, inrToAedRate, activityEngineReady, activityReconciliation } = useDashboardStateContext();
+  const issueCount = activityEngineReady ? activityReconciliation.issues.length : 0;
   const { history, performanceStart, filteredSnapshots, includeOpeningGain, periodLabel } =
     usePerformanceWindow(snapshots, selectedRange);
   const returnSeries = useMemo(
@@ -108,8 +114,6 @@ export default function DashboardOverviewContent({
         : null,
     [benchmark, benchmarkHistory.points, filteredSnapshots, inrToAedRate, includeOpeningGain, transactions]
   );
-  const periodReturn =
-    returnSeries.length > 1 || includeOpeningGain ? returnSeries[returnSeries.length - 1] : undefined;
   const trendChartData = useMemo(
     () =>
       filteredSnapshots.map((snapshot, index) => {
@@ -144,34 +148,59 @@ export default function DashboardOverviewContent({
   }, [inrToAedRate, totalGainLoss, totalGainLossPercent, totalInvested, transactions]);
 
   return (
-    <>
-      <PortfolioSummaryStrip
-        holdingsCount={holdings.length}
-        portfolioValue={convertAed(totalValue)}
-        portfolioHistory={trendChartData}
-        investedAmount={convertAed(totalInvested)}
-        totalGainLoss={convertAed(allTimeReturn.totalAed)}
-        totalGainLossPercent={allTimeReturn.percent}
-        returnBreakdown={{
-          unrealized: convertAed(allTimeReturn.unrealizedAed),
-          realized: convertAed(allTimeReturn.realizedAed),
-          dividends: convertAed(allTimeReturn.dividendsAed),
-          fees: convertAed(allTimeReturn.feesAed),
-          reviewCount: allTimeReturn.reviewCount,
-        }}
-        todayChange={todayChange === null ? null : convertAed(todayChange)}
-        todayChangePercent={todayChangePercent}
-        periodLabel={periodLabel}
-        periodChange={
-          periodReturn?.gainAed == null ? null : convertAed(periodReturn.gainAed)
-        }
-        periodReturnPercent={periodReturn?.returnPercent ?? null}
-        isAmountsVisible={isAmountsVisible}
-        displayCurrency={displayCurrency}
-      />
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+      <div className="min-w-0 lg:col-span-12 empty:hidden">
+        <DashboardRefreshNotices refreshError={refreshError} refreshFailures={refreshFailures} />
+      </div>
 
-      <DashboardRefreshNotices refreshError={refreshError} refreshFailures={refreshFailures} />
+      {/* While these stay unfixed, holdings can't follow Activity and today's
+          value isn't added to history. */}
+      {issueCount ? (
+        <Link
+          href="/dashboard/transactions"
+          className="app-press flex items-center justify-between gap-3 rounded-2xl bg-accent-amber/10 px-4 py-3 text-[14px] text-text-primary lg:col-span-12"
+        >
+          <span>{issueCount} Activity {issueCount === 1 ? "entry needs" : "entries need"} fixing</span>
+          <span className="text-text-muted" aria-hidden="true">›</span>
+        </Link>
+      ) : null}
 
+      <div className="min-w-0 lg:col-span-7">
+        <NetWorthCard
+          currency={displayCurrency}
+          value={convertAed(totalValue)}
+          invested={convertAed(totalInvested)}
+          totalReturn={convertAed(allTimeReturn.totalAed)}
+          totalReturnPercent={allTimeReturn.percent}
+          breakdown={{
+            unrealized: convertAed(allTimeReturn.unrealizedAed),
+            realized: convertAed(allTimeReturn.realizedAed),
+            dividends: convertAed(allTimeReturn.dividendsAed),
+            fees: convertAed(allTimeReturn.feesAed),
+            reviewCount: allTimeReturn.reviewCount,
+          }}
+          todayChange={todayChange === null ? null : convertAed(todayChange)}
+          todayChangePercent={todayChangePercent}
+          history={trendChartData}
+          onBuildHistory={onBuildHistory}
+          performanceStartLabel={
+            performanceStart && snapshots.length > 1 && trendChartData.length < 2 ? formatDate(performanceStart) : null
+          }
+          periodLabel={periodLabel}
+          updatedLabel={isRefreshing ? "Refreshing…" : latestRefreshAt && !/^just/i.test(timeAgo(latestRefreshAt)) ? `Updated ${timeAgo(latestRefreshAt)}` : null}
+          isAmountsVisible={isAmountsVisible}
+        />
+      </div>
+
+      <div className="min-w-0 lg:col-span-5">
+        <AllocationTreemap holdings={holdings} />
+      </div>
+
+      <div className="min-w-0 pt-2 lg:order-last lg:col-span-4 lg:pt-0">
+        <TopMovers holdings={holdings} convert={convertAed} isAmountsVisible={isAmountsVisible} />
+      </div>
+
+      <div className="min-w-0 lg:col-span-8">
       <PortfolioTrendChart
         chartData={trendChartData}
         weighted={weighted}
@@ -181,7 +210,6 @@ export default function DashboardOverviewContent({
         }
         isAmountsVisible={isAmountsVisible}
         displayCurrency={displayCurrency}
-        subtitle={getDateSpan(filteredSnapshots)}
         minimumDataPoints={2}
         benchmark={{
           selected: benchmark,
@@ -196,7 +224,7 @@ export default function DashboardOverviewContent({
         emptyMessage={`Not enough history for ${periodLabel}.`}
         headerAction={
           <div
-            className="flex w-full items-center gap-0.5 sm:w-auto"
+            className="e-range w-full sm:w-auto"
             role="group"
             aria-label="Select performance period"
           >
@@ -208,16 +236,11 @@ export default function DashboardOverviewContent({
                   key={range.label}
                   type="button"
                   onClick={() => {
-                    tap();
                     setSelectedRange(range.label);
                   }}
                   aria-pressed={active}
                   title={range.name}
-                  className={`relative h-11 min-w-0 flex-1 px-1 text-[13px] font-medium transition sm:w-10 sm:flex-none ${
-                    active
-                      ? "text-text-primary after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-3.5 after:-translate-x-1/2 after:rounded-full after:bg-accent-violet"
-                      : "text-text-muted hover:text-text-primary"
-                  }`}
+
                 >
                   {range.label === "ALL" ? "All" : range.label}
                 </button>
@@ -226,14 +249,17 @@ export default function DashboardOverviewContent({
           </div>
         }
       />
+      </div>
 
-      <AllocationCharts
-        holdings={holdings}
-        totalValue={totalValue}
-        totalInvested={totalInvested}
-        displayCurrency={displayCurrency}
-        displayRate={displayRate}
-      />
-    </>
+      <div className="min-w-0 lg:order-last lg:col-span-12">
+        <AllocationCharts
+          holdings={holdings}
+          totalValue={totalValue}
+          totalInvested={totalInvested}
+          displayCurrency={displayCurrency}
+          displayRate={displayRate}
+        />
+      </div>
+    </div>
   );
 }

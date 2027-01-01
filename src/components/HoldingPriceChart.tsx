@@ -5,7 +5,6 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis
 import MeasuredChart from "@/components/MeasuredChart";
 import type { Currency } from "@/lib/constants";
 import { toneClass } from "@/lib/earnings";
-import { tap } from "@/lib/haptics";
 import type { HoldingPricePoint } from "@/lib/holding-performance";
 import { addDays } from "@/lib/mcp/periods";
 import { HISTORY_RANGES, type HistoryRange } from "@/lib/portfolio-analytics";
@@ -76,7 +75,7 @@ function PriceTooltip({ active, payload, currency }: {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   return (
-    <div className="rounded-xl border border-border-default bg-bg-card px-3 py-2.5 text-xs text-text-primary shadow-lg">
+    <div className="e-card px-3 py-2.5 text-xs text-text-primary shadow-lg">
       <div className="text-text-secondary">{formatDate(point.date, true)}</div>
       <div className="mt-1 font-mono font-semibold">{formatMoney(point.price, currency)}</div>
       {point.bought ? <div className="mt-1 text-accent-gain">Bought {formatQuantity(point.bought)}</div> : null}
@@ -115,10 +114,10 @@ export default function HoldingPriceChart({ points, averagePrice, currency, load
   const rangeName = HISTORY_RANGES.find(({ label }) => label === range)?.name ?? range;
 
   return (
-    <section className="dashboard-card rounded-xl border border-border-default bg-bg-card p-4 sm:p-6">
+    <section className="dashboard-card e-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
-          <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">Price</h2>
+          <h2 className="text-[17px] font-semibold text-text-primary">Price</h2>
           <p className="mt-0.5 text-xs text-text-muted">
             {change === null ? rangeName : (
               <>
@@ -130,7 +129,7 @@ export default function HoldingPriceChart({ points, averagePrice, currency, load
             )}
           </p>
         </div>
-        <div className="flex w-full items-center gap-0.5 sm:w-auto" role="group" aria-label="Select price period">
+        <div className="e-range w-full sm:w-auto" role="group" aria-label="Select price period">
           {HISTORY_RANGES.map(({ label, name }) => (
             <button
               key={label}
@@ -138,12 +137,9 @@ export default function HoldingPriceChart({ points, averagePrice, currency, load
               title={name}
               aria-pressed={range === label}
               onClick={() => {
-                tap();
                 setRange(label);
               }}
-              className={`min-h-11 flex-1 rounded-lg px-2 text-xs font-medium transition sm:min-h-9 sm:flex-none sm:px-3 ${
-                range === label ? "bg-bg-elevated text-text-primary" : "text-text-muted hover:text-text-primary"
-              }`}
+
             >
               {label === "ALL" ? "All" : label}
             </button>

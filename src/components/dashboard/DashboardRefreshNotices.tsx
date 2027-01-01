@@ -2,11 +2,14 @@
 
 import type { RefreshFailure } from "@/lib/dashboard/refresh";
 
+const ACRONYMS: Record<string, string> = {
+  uae: "UAE", us: "US", etf: "ETF", etfs: "ETFs", fx: "FX", nse: "NSE", dfm: "DFM", amfi: "AMFI",
+};
+
 function formatRefreshSource(source: string) {
-  return source
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  const words = source.split("-").map((part) => ACRONYMS[part] ?? part);
+  const text = words.join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function summarizeRefreshFailures(sources: string[]) {
@@ -40,14 +43,14 @@ export default function DashboardRefreshNotices({
   return (
     <>
       {refreshError ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          Refresh failed. Existing prices are still shown. {refreshError}
+        <div className="rounded-2xl border border-accent-loss/30 bg-accent-loss-bg px-4 py-3 text-sm text-accent-loss">
+          Couldn&rsquo;t refresh prices. {refreshError}
         </div>
       ) : null}
 
       {!refreshError && refreshFailures.length > 0 ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Prices updated, but {failureSummary} {refreshFailures.length === 1 ? "was" : "were"} unavailable.
+        <div className="rounded-2xl border border-accent-amber/30 bg-accent-amber/10 px-4 py-3 text-sm text-text-primary">
+          {failureSummary} didn&rsquo;t update.
         </div>
       ) : null}
     </>

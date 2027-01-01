@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CURRENCY_OPTIONS, PLATFORM_OPTIONS, type Currency, type Holding } from "@/lib/constants";
-import { success as hapticSuccess } from "@/lib/haptics";
 import {
   TRANSACTION_TYPES,
   TRANSACTION_TYPE_LABELS,
@@ -136,49 +135,42 @@ export default function TransactionModal({
       setError(saveError);
       return;
     }
-    hapticSuccess();
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/30 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
-    >
+    <div className="e-form-overlay" onClick={onClose}>
       <div
-        className="mt-12 max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl ring-1 ring-slate-200 sm:my-6 sm:rounded-2xl sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transaction-form-title"
+        className="e-form-sheet max-w-3xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-default sm:hidden" aria-hidden="true" />
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-text-muted">Ledger</div>
-              <h2 className="mt-2 text-xl font-semibold text-text-primary">
-                {transaction ? "Edit transaction" : "Add transaction"}
-              </h2>
-              <p className="mt-1 text-sm text-text-secondary">
-                {holdingsConnected
-                  ? "Linked buys, sells, and splits automatically update Holdings."
-                  : "This records activity without changing your holdings yet."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border-default text-text-muted hover:bg-bg-elevated"
-              aria-label="Close transaction form"
-            >
-              ×
+          <div className="e-form-bar">
+            <button type="button" onClick={onClose} className="app-press justify-self-start text-[17px] text-accent">
+              Cancel
+            </button>
+            <h2 id="transaction-form-title" className="text-[17px] font-semibold text-text-primary">
+              {transaction ? "Edit transaction" : "Add transaction"}
+            </h2>
+            <button type="submit" className="app-press justify-self-end text-[17px] font-semibold text-accent">
+              Save
             </button>
           </div>
+          {holdingsConnected ? null : (
+            <p className="text-[14px] leading-5 text-text-secondary">
+              This records activity without changing your holdings yet.
+            </p>
+          )}
 
           {error ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-2xl bg-accent-loss-bg px-4 py-3 text-sm text-accent-loss">
               {error}
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <Field label="Type">
               <select
                 value={form.type}
@@ -349,33 +341,21 @@ export default function TransactionModal({
             />
           </Field>
 
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-border-default px-5 py-3 text-sm font-semibold text-text-secondary hover:bg-bg-elevated"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-full bg-accent-violet px-5 py-3 text-sm font-semibold text-white hover:brightness-105"
-            >
-              Save transaction
-            </button>
-          </div>
+          <button type="submit" className="e-button e-button-primary w-full sm:hidden">
+            Save transaction
+          </button>
         </form>
       </div>
     </div>
   );
 }
 
-const inputClass = "w-full rounded-xl border border-border-default bg-white px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-accent-violet";
+const inputClass = "e-field";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-text-secondary">{label}</span>
+    <label className="block">
+      <span className="e-label">{label}</span>
       {children}
     </label>
   );

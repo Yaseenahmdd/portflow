@@ -205,6 +205,20 @@ export function getHistoricalPortfolioStartDate(
   return purchaseDates.sort((a, b) => a.localeCompare(b))[0];
 }
 
+/** True when a holding has neither dated purchases nor linked trades, so the
+ * history counts it at today's quantity on every day. */
+export function hasUndatedHolding(
+  holdings: Holding[],
+  endDate: string,
+  transactions: PortfolioTransaction[] = []
+) {
+  return holdings.some(
+    (holding) =>
+      getValidPurchases(holding, endDate).length === 0 &&
+      getLinkedAssetTransactions(transactions, holding.id, endDate).length === 0
+  );
+}
+
 export function buildHistoricalPortfolioSnapshots(
   holdings: Holding[],
   priceHistories: HistoricalPriceHistories,
