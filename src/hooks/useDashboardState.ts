@@ -24,7 +24,8 @@ export function useDashboardState(initialUserId: string) {
     inrToAedRate: holdingsState.inrToAedRate,
   });
   const refreshState = useDashboardRefresh({
-    mounted: holdingsState.mounted,
+    // Refresh prices on the database copy, not the cached one shown first.
+    mounted: holdingsState.mounted && !holdingsState.syncing,
     holdings: holdingsState.holdings,
     setHoldings: holdingsState.setHoldings,
     setInrToAedRate: holdingsState.setInrToAedRate,

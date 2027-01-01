@@ -13,6 +13,17 @@ const MISS_SECONDS = 60 * 60;
 
 type Logo = { body: ArrayBuffer; type: string } | null;
 const memory = new Map<string, { logo: Logo; at: number }>();
+// The route is public, so bound the cache: made-up symbols can't grow it forever.
+const MAX_REMEMBERED = 500;
+
+function remember(key: string, logo: Logo) {
+  memory.delete(key);
+  memory.set(key, { logo, at: Date.now() });
+  if (memory.size > MAX_REMEMBERED) {
+    const oldest = memory.keys().next().value;
+    if (oldest !== undefined) memory.delete(oldest);
+  }
+}
 
 async function fetchImage(url: string): Promise<Logo> {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "follow" });
@@ -60,7 +71,7 @@ export async function GET(request: NextRequest) {
     logo = cached.logo;
   } else {
     logo = await loadLogo(kind, symbol).catch(() => null);
-    memory.set(key, { logo, at: Date.now() });
+    remember(key, logo);
   }
 
   if (!logo) {

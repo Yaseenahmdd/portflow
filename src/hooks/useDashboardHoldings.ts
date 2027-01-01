@@ -146,6 +146,13 @@ export function useDashboardHoldings(initialUserId: string) {
 
     persistLocalHoldings(userId, holdings);
 
+    // The cached copy is on screen before the database copy arrives. Never
+    // upload until that first sync has finished, or an older copy from this
+    // device could overwrite changes made on another one.
+    if (syncing) {
+      return;
+    }
+
     const holdingsSignature = getHoldingsSignature(holdings);
     if (holdingsSignature === lastWrittenHoldingsRef.current) {
       return;
@@ -165,7 +172,7 @@ export function useDashboardHoldings(initialUserId: string) {
     }, REMOTE_WRITE_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timeoutId);
-  }, [holdings, mounted, userId]);
+  }, [holdings, mounted, syncing, userId]);
 
   useEffect(() => {
     if (mounted) {
